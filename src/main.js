@@ -1,3 +1,4 @@
+import './net.js';
 import * as T from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

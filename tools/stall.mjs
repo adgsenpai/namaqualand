@@ -1,0 +1,7 @@
+// Does the scene still start when downloads hang, drop or return errors? node tools/stall.mjs URL
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, env: { ...process.env, __NV_PRIME_RENDER_OFFLOAD: '1', __GLX_VENDOR_LIBRARY_NAME: 'nvidia', __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json' }, args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--no-sandbox'] }), p = await b.newPage(), seen = {}, log = [];
+p.on('console', m => /again/.test(m.text()) && log.push(m.text())); const first = (glob, bad) => p.route(glob, r => (seen[glob] = (seen[glob] || 0) + 1) === 1 ? bad(r) : r.continue());
+await first('**/tex/namaqualand_cliff_02_diff.webp', () => {}); await first('**/models/quiver_tree_01.glb', () => {}); await first('**/world/height.png', r => r.abort()); await first('**/materials.json', r => r.fulfill({ status: 503 }));
+const t = Date.now(); await p.goto(process.argv[2]); const ok = await p.waitForFunction(() => window.NQ && !document.getElementById('enter').disabled, null, { timeout: 45000 }).then(() => true, () => false);
+console.log(ok ? 'ok  ' : 'FAIL', 'starts despite two hung, one dropped and one refused download', ((Date.now() - t) / 1000).toFixed(1) + ' s', JSON.stringify(seen)); log.forEach(l => console.log('  ' + l)); await b.close(); process.exit(ok ? 0 : 1);

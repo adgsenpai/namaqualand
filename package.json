@@ -1,0 +1,25 @@
+{
+  "name": "namaqualand",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "shoot": "node tools/shoot.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  },
+  "private": true,
+  "type": "module"
+}

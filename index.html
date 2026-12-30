@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Namaqualand · ADGSTUDIOS</title>
+<meta name="description" content="Walk through Namaqualand in flower. Scanned plants and rock, ray-traced light and spatial sound, in the browser.">
+<meta property="og:title" content="Namaqualand"><meta property="og:description" content="Walk through the flowers. Ray-traced light and spatial sound, in the browser."><meta property="og:image" content="https://adgsenpai.github.io/namaqualand/cover.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%23f28a1c'><ellipse cx='16' cy='7' rx='3.4' ry='6.5'/><ellipse cx='16' cy='25' rx='3.4' ry='6.5'/><ellipse cx='7' cy='16' rx='6.5' ry='3.4'/><ellipse cx='25' cy='16' rx='6.5' ry='3.4'/><g transform='rotate(45 16 16)'><ellipse cx='16' cy='7' rx='3.4' ry='6.5'/><ellipse cx='16' cy='25' rx='3.4' ry='6.5'/><ellipse cx='7' cy='16' rx='6.5' ry='3.4'/><ellipse cx='25' cy='16' rx='6.5' ry='3.4'/></g></g><circle cx='16' cy='16' r='4.6' fill='%233a2312'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Namaqualand landscape"></canvas>
+<div id="intro">
+  <div class="words">
+    <h1>Namaqualand</h1>
+    <p>For a few weeks after the winter rain, the desert in the Northern Cape flowers. Walk through it.</p>
+    <div class="go"><button id="enter" disabled>Loading</button><progress id="bar" max="1" value="0" aria-label="Loading"></progress></div>
+    <p class="small" id="hint">Headphones recommended</p>
+  </div>
+</div>
+<div id="hud" hidden>
+  <div id="stats" aria-live="off"></div>
+  <div id="keys"><b>WASD</b> walk <b>Shift</b> run <b>Space</b> jump <b>C</b> crouch <b>Tab</b> settings</div>
+  <button id="gear" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+</div>
+<aside id="panel" hidden>
+  <fieldset id="skies"><legend>Light</legend></fieldset>
+  <label>Upscaling<select id="vision"><option value="Original">Off</option><option>Balanced</option><option>Remastered</option><option>Extreme</option></select></label>
+  <label>Rendered size <output id="scaleOut"></output><input id="scale" type="range" min="0" max="100" step="5" value="0"></label>
+  <label class="row"><input id="split" type="checkbox"> Split view: before and after upscaling</label>
+  <label class="row"><input id="rays" type="checkbox" checked> Ray-traced light</label>
+  <label>Exposure<input id="exposure" type="range" min="-1.5" max="1.5" step=".05" value="0"></label>
+  <label>Wind<input id="breeze" type="range" min="0" max="1.6" step=".05" value=".7"></label>
+  <label>Volume<input id="volume" type="range" min="0" max="1" step=".05" value=".9"></label>
+  <label>Sound output<select id="output"><option value="headphones">Headphones</option><option value="speakers">7.1.4 speakers</option></select></label>
+  <button id="photo">Path-trace this view</button>
+  <button id="shot">Save picture</button>
+  <p class="small">Plants, rocks and skies: <a href="https://polyhaven.com/collections/namaqualand" target="_blank" rel="noopener">Poly Haven</a>. Upscaler: <a href="https://github.com/adgsenpai/upscaling-lab" target="_blank" rel="noopener">UltraVision</a>. Sound: <a href="https://github.com/adgsenpai/dolby-linux-bridge" target="_blank" rel="noopener">Atmos Bridge</a>. <a href="https://github.com/adgsenpai/namaqualand#credits" target="_blank" rel="noopener">All credits</a></p>
+</aside>
+<div id="tracing" hidden><span></span><button id="save2">Save picture</button><button id="stop">Back to walking</button></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>

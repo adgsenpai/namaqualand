@@ -106,5 +106,8 @@ export function scatter(meta, faces, variants, density = 1) {
     put(big ? 'namaqualand_rocks_01' : 'namaqualand_stones_01', x, z, big ? .4 + R() * R() * 1.4 : .35 + R() * .9, { tilt: 1, sink: big ? .02 : .006 });
   }
   for (let i = 0; i < 260; i++) { const [x, z, w] = meta.koppies[i % 5], a = R() * 6.28, d = w * (.6 + .7 * R()), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (Math.abs(px - track(pz)) > 4.6) put('namaqualand_boulders_01', px, pz, .6 + R() * .9, { tilt: 1, sink: .05 }); }
+  // Scree: broken rock that has rolled down each koppie and collected around its foot.
+  for (let i = 0; i < 5200; i++) { const [x, z, w] = meta.koppies[i % meta.koppies.length], a = R() * 6.28, d = w * (.42 + .72 * Math.sqrt(R())), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+    if (Math.abs(px - track(pz)) < 3 || noise(px * .33, pz * .33, 91) < .36 + R() * .22) continue; const big = R() < .3; put(big ? 'namaqualand_rocks_01' : 'namaqualand_stones_01', px, pz, big ? .6 + R() * R() * 2.2 : .6 + R() * 1.3, { tilt: 1, sink: big ? .04 : .01 }); }
   return list;
 }

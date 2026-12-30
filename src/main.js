@@ -31,7 +31,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; ren
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .08, 900); scene.matrixWorldAutoUpdate = true;
 const sun = new SunLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.camera.far = tier.far; sun.shadow.bias = -.00012; sun.shadow.normalBias = .018; sun.shadow.radius = 1.6; scene.add(sun);
 const assets = loader(renderer, tier, (a, b) => { $('bar').value = a / b; });
-const SKIES = { goegap_road: ['Sunset', 1.12], rogland_sunset: ['Golden hour', 1.0], goegap: ['Midday', 1.25], klippad_sunrise_2: ['Dawn', .92], rogland_overcast: ['Overcast', .95], rogland_moonlit_night: ['Moonlight', .2] };
+const SKIES = { goegap_road: ['Sunset', 1.12], rogland_sunset: ['Golden hour', 1.0], goegap: ['Midday', 1.72], klippad_sunrise_2: ['Dawn', .92], rogland_overcast: ['Overcast', .95], rogland_moonlit_night: ['Moonlight', .2] };
 const AIM = -Math.PI / 2 - .3;  // The sun stands over the open end of the valley.
 let meta, pipeline, player, flora, creatures, rays, current, night = 0, sky0 = 1; const pmrem = new T.PMREMGenerator(renderer), sound = new Sound(), cache = {};
 
@@ -46,7 +46,7 @@ async function sky(name) {
   })();
   const { env, view, pm } = await s, e = Math.asin(m.sun[1]); U.sunDir.value.set(Math.cos(AIM) * Math.cos(e), Math.sin(e), Math.sin(AIM) * Math.cos(e)).normalize(); current = name; night = name.includes('night') ? 1 : 0;
   const E = m.sunE, peak = Math.max(...E, 1e-4); sun.position.copy(U.sunDir.value).multiplyScalar(100); sun.color.setRGB(E[0] / peak, E[1] / peak, E[2] / peak, T.LinearSRGBColorSpace); sun.intensity = peak; sun.visible = peak > .01; scene.environment = pm;
-  const lum = (a) => .2126 * a[0] + .7152 * a[1] + .0722 * a[2], total = lum(E) * (.35 + .65 * m.sun[1]) + lum(m.skyE); sky0 = SKIES[name][1] * 5.6 / total; pipeline.film.uniforms.tint.value.set(...(night ? [.72, .88, 1.3] : [1, 1, 1])); pipeline.film.uniforms.sat.value = night ? .72 : name === 'goegap' ? .88 : 1.12;
+  const lum = (a) => .2126 * a[0] + .7152 * a[1] + .0722 * a[2], total = lum(E) * (.35 + .65 * m.sun[1]) + lum(m.skyE); sky0 = SKIES[name][1] * 5.6 / total; pipeline.film.uniforms.tint.value.set(...(night ? [.72, .88, 1.3] : [1, 1, 1])); pipeline.film.uniforms.sat.value = night ? .72 : name === 'goegap' ? 1.08 : 1.12;
   const a = pipeline.air.uniforms, sv = new T.Vector3(...E); a.sky.value = view; a.env.value = env; a.k.value = m.k; a.skyShift.value = -turn / 6.2831853; a.sunE.value.copy(sv); a.haze.value = { goegap: .55, goegap_road: 1.5, klippad_sunrise_2: 1.6 }[name] || 1; a.skyGain.value.set(...(name === 'goegap' ? [6, 6.4, 5.2] : [1, 1, 1])); U.cloud.value = { klippad_sunrise_2: .75, goegap_road: .6, goegap: .7 }[name] || 0;
   if (rays) { const u = rays.uniforms; u.env.value = env; u.sunE.value.copy(sv); u.sky.value.set(...m.skyE).multiplyScalar(.318); u.spread.value = .009; } creatures?.sun.value.copy(sv); pipeline.film.uniforms.sunC.value.copy(sv).multiplyScalar(.02); pipeline.cut(); expose();
   document.querySelectorAll('#skies button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sky === name));

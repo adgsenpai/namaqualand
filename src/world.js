@@ -114,7 +114,7 @@ export function buildGround(materials, loadTexture, tier) {
       layer(gD0,gN0,q,2.5,mixer,c0,n0); layer(gD1,gN1,q,2.6,1.-mixer,c1,n1);
       vec3 an=abs(gNw); vec2 rq=an.y>.62?q:(an.x>an.z?gP.zy:gP.xy); gX=dFdx(rq); gY=dFdy(rq); layer(gD2,gN2,rq,mix(3.2,9.,smoothstep(40.,120.,dist)),mixer,c2,n2);
       // Steep faces show layered, jointed rock, projected from the side.
-      float fs=smoothstep(50.,150.,dist); gSteep=smoothstep(mix(.84,.93,fs),mix(.66,.78,fs),gNw.y); gCn=gNw; 
+      float fs=smoothstep(50.,150.,dist); float ledge=(vn(q*.34)-.5)*.13+(vn(q*1.3)-.5)*.05; gSteep=smoothstep(mix(.89,.93,fs),mix(.75,.78,fs),gNw.y+ledge); gCn=gNw; 
       if(gSteep>.01){ vec3 sn=normalize(gNw); vec2 pw=pow(abs(sn.xz),vec2(5.)); pw/=pw.x+pw.y; float sc=mix(6.5,30.,fs), bend=(vn(q*.12)-.5)*2.2; vec2 ux=vec2(gP.z,-gP.y-bend)/sc, uz=vec2(gP.x,-gP.y-bend)/sc; 
         vec4 cs=texture(gD3,ux)*pw.x+texture(gD3,uz)*pw.y, big=texture(gD3,ux*.23+.4)*pw.x+texture(gD3,uz*.23+.4)*pw.y, nx=texture(gN3,ux), nz=texture(gN3,uz); cs.rgb*=cs.rgb*(cs.rgb*.305+.695); cs.rgb*=mix(.75,1.3,big.g);
         vec3 up=normalize(vec3(0.,1.,0.)-sn*sn.y); gCn=sn+(normalize(vec3(0.,0.,1.)-sn*sn.z)*(nx.x*2.-1.)+up*(nx.y*2.-1.))*pw.x*1.3+(normalize(vec3(1.,0.,0.)-sn*sn.x)*(nz.x*2.-1.)+up*(nz.y*2.-1.))*pw.y*1.3;

@@ -14,9 +14,9 @@ Built from the [Poly Haven Namaqualand collection](https://polyhaven.com/collect
 | Space, C | Jump, crouch down to the flowers |
 | Tab | Settings: light, upscaling, ray tracing, wind, sound |
 | H | Hide the display |
-| Touch | Left side walks, right side looks |
+| Touch | Left thumb walks, right thumb looks, buttons jump and crouch |
 
-Add `?quality=low`, `medium` or `high` to choose a detail level. Without it, the page picks one from the name of the graphics adapter. `?debug` shows triangle counts.
+Add `?quality=phone`, `low`, `medium` or `high` to choose a detail level. Without it, the page picks one from the name of the graphics adapter. `?debug` shows triangle counts.
 
 ## How it works
 
@@ -38,6 +38,7 @@ Add `?quality=low`, `medium` or `high` to choose a detail level. Without it, the
 npm install
 npm run dev
 node tools/check.mjs http://127.0.0.1:5199/ /tmp        # behaviour checks in Chrome
+node tools/phone.mjs http://127.0.0.1:5199/ /tmp        # touch checks in an emulated phone
 ```
 
 The processed assets are in `public/`. To rebuild them you need Blender, Python with NumPy, SciPy and Pillow, and FFmpeg. Run `tools/fetch.py` and `tools/fetch_extra.py`, then `models.py`, `pack.sh`, `textures.py`, `sky.py`, `skypack.py` and `terrain.py`. `tools/audio.py` also needs the field recordings below in `.cache/audio`.

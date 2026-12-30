@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=overlays-content"><meta name="theme-color" content="#17110c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Namaqualand · ADGSTUDIOS</title>
 <meta name="description" content="Walk through Namaqualand in flower. Scanned plants and rock, ray-traced light and spatial sound, in the browser.">
 <meta property="og:title" content="Namaqualand"><meta property="og:description" content="Walk through the flowers. Ray-traced light and spatial sound, in the browser."><meta property="og:image" content="https://adgsenpai.github.io/namaqualand/cover.jpg">
@@ -21,10 +21,13 @@
 <div id="hud" hidden>
   <div id="stats" aria-live="off"></div>
   <div id="keys"><b>WASD</b> walk <b>Shift</b> run <b>Space</b> jump <b>C</b> crouch <b>Tab</b> settings</div>
+  <div id="pad" hidden><i></i></div>
+  <div id="touch" hidden><button id="duck" aria-pressed="false">Crouch</button><button id="jump">Jump</button></div>
   <button id="gear" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
 </div>
 <aside id="panel" hidden>
   <fieldset id="skies"><legend>Light</legend></fieldset>
+  <label>Detail<select id="detail"><option value="">Automatic</option><option value="phone">Phone</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
   <label>Upscaling<select id="vision"><option value="Original">Off</option><option>Balanced</option><option>Remastered</option><option>Extreme</option></select></label>
   <label>Rendered size <output id="scaleOut"></output><input id="scale" type="range" min="0" max="100" step="5" value="0"></label>
   <label class="row"><input id="split" type="checkbox"> Split view: before and after upscaling</label>

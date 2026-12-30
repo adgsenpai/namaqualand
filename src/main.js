@@ -17,12 +17,14 @@ $('intro').classList.add('loading');
 const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
 const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '';
 const touch = matchMedia('(pointer:coarse)').matches, weak = /Intel|SwiftShader|llvmpipe|Adreno|Mali|PowerVR|Radeon\(TM\) Graphics|Microsoft Basic/i.test(gpu);
+const phone = touch && Math.min(screen.width, screen.height) < 1100;
 const TIERS = {
-  low: { name: 'low', texture: 512, atlas: 2048, tile: 64, density: .38, reach: .55, shadow: 1024, far: 34, scale: .5, min: .34, rays: false, pixels: 1.3e6 },
+  phone: { name: 'phone', small: true, texture: 1024, atlas: 2048, tile: 64, density: .75, reach: .62, shadow: 1024, far: 30, scale: .55, min: .36, rays: false, pixels: 1.35e6 },
+  low: { name: 'low', small: true, texture: 1024, atlas: 2048, tile: 64, density: .5, reach: .6, shadow: 1024, far: 34, scale: .5, min: .34, rays: false, pixels: 1.3e6 },
   medium: { name: 'medium', texture: 1024, atlas: 4096, tile: 96, density: .65, reach: .8, shadow: 1536, far: 45, scale: .55, min: .4, rays: true, pixels: 2.1e6 },
   high: { name: 'high', texture: 4096, atlas: 4096, tile: 128, density: 1, reach: 1, shadow: 2048, far: 60, scale: .67, min: .45, rays: true, pixels: 3.7e6 },
 };
-const tier = TIERS[q.get('quality')] || (touch || weak ? TIERS.low : /NVIDIA|GeForce|Radeon RX|Apple M|Arc/i.test(gpu) ? TIERS.high : TIERS.medium);
+const tier = TIERS[q.get('quality')] || (phone ? TIERS.phone : touch || weak ? TIERS.low : /NVIDIA|GeForce|Radeon RX|Apple M|Arc/i.test(gpu) ? TIERS.high : TIERS.medium);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false; renderer.autoClear = false; renderer.setClearColor(0, 0);
 
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .08, 900); scene.matrixWorldAutoUpdate = true;
@@ -52,7 +54,7 @@ const expose = () => { pipeline.film.uniforms.exposure.value = sky0 * 2 ** +$('e
 
 let scale = tier.scale, auto = !q.has('scale'), manual = 0; if (!auto) scale = +q.get('scale');
 function resize() {
-  const ratio = Math.min(devicePixelRatio, Math.sqrt(tier.pixels / (innerWidth * innerHeight))); renderer.setPixelRatio(1); renderer.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio), false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : 60; camera.updateProjectionMatrix();
+  const ratio = Math.min(devicePixelRatio, Math.sqrt(tier.pixels / (innerWidth * innerHeight))); renderer.setPixelRatio(1); renderer.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio), false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : camera.aspect > 1.9 ? 54 : 60; camera.updateProjectionMatrix();
   pipeline?.resize(canvas.width, canvas.height, scale); if (creatures) creatures.pixels.value = pipeline.h * 1.2; $('scaleOut').textContent = auto ? 'Automatic' : Math.round(scale * 100) + '%';
 }
 
@@ -69,7 +71,7 @@ async function start() {
   const rocks = mergeGeometries(solid); if (tier.rays) rays = new RayTracer(renderer, [...traceGround(), rocks]);
   pipeline = new Pipeline(renderer, scene, camera, rays); if (rays) rays.enabled = $('rays').checked; player = new Player(camera, canvas, rocks.clone()); player.onStep = (s) => sound.step(s, camera);
   creatures = await life(scene, assets); await assets.ready(); $('enter').textContent = 'Growing flowers'; await new Promise(r => setTimeout(r, 30)); flora.build(); resize(); await sky(q.get('sky') in SKIES ? q.get('sky') : 'rogland_sunset');
-  const z0 = 14; player.place(track(z0) + .2, z0, .12, -.03); if (q.has('at')) { const [x, z, yaw, pitch, eye] = q.get('at').split(',').map(Number); player.place(x, z, yaw, pitch || 0); if (eye) { player.eye = eye; player.low = eye < 1; player.apply(0); } }
+  const z0 = 14; player.place(track(z0) - 4.2, z0, -.12, -.05); if (q.has('at')) { const [x, z, yaw, pitch, eye] = q.get('at').split(',').map(Number); player.place(x, z, yaw, pitch || 0); if (eye) { player.eye = eye; player.low = eye < 1; player.apply(0); } }
   pipeline.vision.mode(q.get('vision') || 'Balanced'); $('vision').value = pipeline.vision.name; if (q.has('split')) { $('split').checked = true; pipeline.compare = .5; }
   renderer.compile(scene, camera); requestAnimationFrame(tick); $('enter').disabled = false; $('enter').textContent = 'Walk in'; $('bar').hidden = true; $('intro').classList.remove('loading'); if (q.has('auto')) enter(true);
   Object.assign(window, { NQ: { renderer, scene, camera, pipeline, player, flora, rays, tier, U, sound, sky, meta, list, sun, meshes, materials, ground, creatures, frames, T } });
@@ -89,12 +91,15 @@ function tick(now) {
     if (auto && now > calm) { const slow = s[(s.length * .7) | 0]; let next = scale; const gpuMs = pipeline.gpu || (slow < 13.5 ? 8 : 14); if (slow > 21) next = Math.max(tier.min, scale - (slow > 32 ? .12 : .06)); else if (gpuMs < 10.5 && slow < 18.5 && scale < 1) next = Math.min(1, scale + .08); if (next !== scale) { scale = next; resize(); frames.length = 0; calm = now + 1200; pipeline.gpu = 0; } }
   }
 }
-function enter(silent) { $('intro').classList.add('gone'); $('hud').hidden = false; player.frozen = false; canvas.focus(); if (!silent) { canvas.requestPointerLock?.()?.catch?.(() => {}); sound.start(flora.wide.filter(i => i.p[1] !== undefined && flora.kinds[i.k].name.startsWith('quiver')).map(i => new T.Vector3(i.p[0], i.p[1] + 2.4 * i.p[3], i.p[2]))).then(() => { $('output').options[1].disabled = !sound.wide; if (!sound.wide) $('output').options[1].textContent = '7.1.4 speakers (not detected)'; }); } if (touch) $('keys').textContent = 'Left side: walk. Right side: look.'; setTimeout(() => { $('keys').style.opacity = 0; }, 12000); }
+function enter(silent) { $('intro').classList.add('gone'); $('hud').hidden = false; player.frozen = false; canvas.focus(); if (!silent) { if (!touch) canvas.requestPointerLock?.()?.catch?.(() => {}); sound.start(flora.wide.filter(i => i.p[1] !== undefined && flora.kinds[i.k].name.startsWith('quiver')).map(i => new T.Vector3(i.p[0], i.p[1] + 2.4 * i.p[3], i.p[2]))).then(() => { $('output').options[1].disabled = !sound.wide; if (!sound.wide) $('output').options[1].textContent = '7.1.4 speakers (not detected)'; }); } if (touch) { $('keys').textContent = 'Left thumb walks, right thumb looks'; $('touch').hidden = false; document.body.classList.add('touch'); if (!silent && phone) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); navigator.wakeLock?.request('screen').catch(() => {}); } setTimeout(() => { $('keys').style.opacity = 0; }, 12000); }
 $('enter').onclick = () => enter(); for (const [k, [label]] of Object.entries(SKIES)) { const b = document.createElement('button'); b.textContent = label; b.dataset.sky = k; b.onclick = () => sky(k); $('skies').append(b); }
+const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); on(b); }); if (off) for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => off(b)); };
+hold('jump', () => { player.hop = true; }); hold('duck', (b) => { player.low = !player.low; b.setAttribute('aria-pressed', player.low); });
 const panel = (open = $('panel').hidden) => { $('panel').hidden = !open; $('gear').setAttribute('aria-expanded', open); if (open) document.exitPointerLock?.(); };
 $('gear').onclick = () => panel(); canvas.addEventListener('pointerdown', () => panel(false)); addEventListener('keydown', (e) => { if (e.code === 'Tab' && !$('hud').hidden && $('panel').hidden) { e.preventDefault(); panel(true); $('skies').querySelector('button').focus(); } if (e.code === 'Escape') panel(false); if (e.code === 'KeyH' && !e.target.closest('input,select')) $('stats').hidden = $('gear').hidden = !$('gear').hidden; });
 $('vision').oninput = (e) => pipeline.vision.mode(e.target.value); $('split').oninput = (e) => { pipeline.compare = e.target.checked ? .5 : 0; }; $('exposure').oninput = expose; $('volume').oninput = (e) => sound.volume(+e.target.value); $('output').oninput = (e) => sound.output(e.target.value);
 $('rays').oninput = (e) => { if (rays) rays.enabled = e.target.checked; }; if (!tier.rays) { $('rays').checked = false; $('rays').disabled = true; }
+$('detail').value = TIERS[q.get('quality')] ? q.get('quality') : ''; $('detail').oninput = (e) => { const u = new URL(location.href); e.target.value ? u.searchParams.set('quality', e.target.value) : u.searchParams.delete('quality'); u.searchParams.set('at', [player.pos.x, player.pos.z, player.yaw, player.pitch].map(v => v.toFixed(2))); u.searchParams.set('sky', current); location.href = u; };
 $('scale').oninput = (e) => { manual = +e.target.value; auto = manual < 25; scale = auto ? tier.scale : manual / 100; resize(); };
 const save = () => { if (!tracing) pipeline.render(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'namaqualand.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); }); };
 $('shot').onclick = $('save2').onclick = save;

@@ -14,12 +14,13 @@ export class Pipeline {
   constructor(renderer, scene, camera, rt) {
     Object.assign(this, { renderer, scene, camera, rt }); this.quad = new FullScreenQuad(); this.vision = new UltraVision(renderer); this.count = 0; this.first = true; this.compare = 0;
     this.vp = new T.Matrix4(); this.prevVP = new T.Matrix4(); this.focus = 0; this.aperture = 0;
-    this.air = pass({ tColor: V(), tDepth: V(), sky: V(), env: V(), inv: V(new T.Matrix4()), eye: V(new T.Vector3()), sunDir: U.sunDir, sunE: V(new T.Vector3()), k: V(1), haze: V(1), skyShift: V(0), skyGain: V(1) }, `
-      uniform sampler2D tColor, tDepth, sky, env; uniform mat4 inv; uniform vec3 eye, sunDir, sunE; uniform float k, haze, skyShift, skyGain; ${envGLSL}
+    this.air = pass({ tColor: V(), tDepth: V(), sky: V(), env: V(), inv: V(new T.Matrix4()), eye: V(new T.Vector3()), sunDir: U.sunDir, sunE: V(new T.Vector3()), k: V(1), haze: V(1), skyShift: V(0), skyGain: V(new T.Vector3(1, 1, 1)), airMap: V(), airOn: V(0) }, `
+      uniform sampler2D tColor, tDepth, sky, env; uniform mat4 inv; uniform vec3 eye, sunDir, sunE; uniform float k, haze, skyShift, airOn; uniform vec3 skyGain; uniform sampler2D airMap; ${envGLSL}
       vec3 view(vec3 d){ float v=asin(clamp(d.y,-1.,1.))*.31830989+.5; vec2 uv=vec2(atan(d.z,d.x)*.15915494+skyShift, 1.-(max(v,.4395)-.4375)/.5625); vec3 t=textureLod(sky,uv,0.).rgb; t=pow(t,vec3(2.2)); t=min(t,vec3(.985)); return k*t/(1.-t); }
       void main(){ float z=texture2D(tDepth,vUv).x; vec4 h=inv*vec4(vUv*2.-1.,1.,1.); vec3 d=normalize(h.xyz/h.w-eye); float mu=dot(d,sunDir); vec3 c;
         float phase=.10+.42*pow(max(0.,.5+.5*mu),5.)+1.2*pow(max(0.,mu),40.);
-        vec3 fog=envAt(env,normalize(vec3(d.x,max(d.y,.015)+.05,d.z)),3.5)*.86+sunE*phase*.028;
+        float lit=1.; if(airOn>.5){ vec2 e=1.5/vec2(textureSize(airMap,0)); lit=0.; for(int i=0;i<9;i++) lit+=texture2D(airMap,vUv+vec2(i%3-1,i/3-1)*e).w; lit/=9.; }
+        vec3 fog=envAt(env,normalize(vec3(d.x,max(d.y,.015)+.05,d.z)),3.5)*.86*mix(.72,1.,lit)+sunE*phase*.034*lit;
         if(z>=1.){ c=view(d)*skyGain; float disc=smoothstep(.99988,.99997,mu)*step(0.,d.y); c+=sunE*disc*9.; float low=exp(-max(d.y,0.)*22.)*.38*min(haze,1.6); c=mix(c,fog,low); }
         else { vec4 q=inv*vec4(vec3(vUv,z)*2.-1.,1.); vec3 p=q.xyz/q.w; float t=distance(p,eye); float b=.05, y0=exp(-max(eye.y+3.,0.)*b); float dy=d.y*t*b; float o=.0015*haze*y0*t*(abs(dy)>1e-4?(1.-exp(-dy))/dy:1.);
           c=mix(fog,texture2D(tColor,vUv).rgb,exp(-o)); }
@@ -78,7 +79,7 @@ export class Pipeline {
     p.elements[8] += jx * 2 / w; p.elements[9] += jy * 2 / h; c.projectionMatrixInverse.copy(p).invert(); const jvp = new T.Matrix4().multiplyMatrices(p, c.matrixWorldInverse), inv = jvp.clone().invert();
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, c); p.copy(keep); c.projectionMatrixInverse.copy(p).invert(); this.info = { ...r.info.render };
     this.rt?.update(this.main, c, jvp);
-    const a = this.air.uniforms; a.tColor.value = this.main.texture; a.tDepth.value = this.main.depthTexture; a.inv.value.copy(inv); a.eye.value.copy(c.position); this.draw(this.air, this.airT);
+    const a = this.air.uniforms; a.tColor.value = this.main.texture; a.tDepth.value = this.main.depthTexture; a.airOn.value = U.rtOn.value && !this.rt.screen ? 1 : 0; a.airMap.value = U.rtInfo.value; a.inv.value.copy(inv); a.eye.value.copy(c.position); this.draw(this.air, this.airT);
     const t = this.taa.uniforms, [prev, next] = this.hist; t.now.value = this.airT.texture; t.hist.value = prev.texture; t.tDepth.value = this.main.depthTexture; t.inv.value.copy(this.vp).invert(); t.pvp.value.copy(this.prevVP); t.size.value.set(w, h); t.first.value = this.first ? 1 : 0; t.jitter.value.set(-jx, -jy); this.draw(this.taa, next); this.hist = [next, prev]; this.prevVP.copy(this.vp); this.first = false;
     let image = next.texture; if (this.aperture > 0) { const l = this.lens.uniforms; l.map.value = image; l.tDepth.value = this.main.depthTexture; l.inv.value.copy(inv); l.eye.value.copy(c.position); l.focus.value = this.focus; l.aperture.value = this.aperture; l.size.value.set(w, h); this.draw(this.lens, this.lensT); image = this.lensT.texture; }
     this.develop(image);

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 R = Path(__file__).resolve().parent.parent; C = R / ".cache"; T = R / "public/tex"
-FOLIAGE = ("flower_", "leipoldtia", "cheiridopsis", "crystalline", "didelta", "othonna", "searsia", "wild_rooibos", "quiver_tree")
+FOLIAGE = ("flower_", "leipoldtia", "cheiridopsis", "crystalline", "didelta", "othonna", "searsia", "wild_rooibos", "quiver_tree", "grass_")
 HERO = ("flower_", "leipoldtia", "quiver_tree", "cheiridopsis")
 def fit(im, s): return im if im.width <= s else im.resize((s, s), Image.LANCZOS)
 def find(a, *names):
@@ -46,5 +46,5 @@ if __name__ == "__main__":
     jobs = []
     for d in sorted((C / "models").iterdir()): jobs += [(d.name, "trunk"), (d.name, "leaf")] if d.name == "quiver_tree_01" else [(d.name, "")]
     with ProcessPoolExecutor(6) as p:
-        a = p.map(pack, jobs); b = p.map(ground, ["gravelly_sand", "sandy_gravel_02", "rock_face", "tiger_rock"])
+        a = p.map(pack, jobs); b = p.map(ground, ["gravelly_sand", "sandy_gravel_02", "rock_face", "cliff_side"])
         (R / "public/materials.json").write_text(json.dumps({"models": dict(a), "ground": dict(b)}, indent=0))

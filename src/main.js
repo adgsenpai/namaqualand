@@ -30,7 +30,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; ren
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .08, 900); scene.matrixWorldAutoUpdate = true;
 const sun = new SunLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.camera.far = tier.far; sun.shadow.bias = -.00012; sun.shadow.normalBias = .018; sun.shadow.radius = 1.6; scene.add(sun);
 const assets = loader(renderer, tier, (a, b) => { $('bar').value = a / b; });
-const SKIES = { rogland_sunset: ['Golden hour', 1.0], goegap: ['Midday', 1.25], goegap_road: ['Sunset', 1.12], klippad_sunrise_2: ['Dawn', .92], rogland_overcast: ['Overcast', .95], rogland_moonlit_night: ['Moonlight', .2] };
+const SKIES = { goegap_road: ['Sunset', 1.12], rogland_sunset: ['Golden hour', 1.0], goegap: ['Midday', 1.25], klippad_sunrise_2: ['Dawn', .92], rogland_overcast: ['Overcast', .95], rogland_moonlit_night: ['Moonlight', .2] };
 const AIM = -Math.PI / 2 - .3;  // The sun stands over the open end of the valley.
 let meta, pipeline, player, flora, creatures, rays, current, night = 0, sky0 = 1; const pmrem = new T.PMREMGenerator(renderer), sound = new Sound(), cache = {};
 
@@ -46,7 +46,7 @@ async function sky(name) {
   const { env, view, pm } = await s, e = Math.asin(m.sun[1]); U.sunDir.value.set(Math.cos(AIM) * Math.cos(e), Math.sin(e), Math.sin(AIM) * Math.cos(e)).normalize(); current = name; night = name.includes('night') ? 1 : 0;
   const E = m.sunE, peak = Math.max(...E, 1e-4); sun.position.copy(U.sunDir.value).multiplyScalar(100); sun.color.setRGB(E[0] / peak, E[1] / peak, E[2] / peak, T.LinearSRGBColorSpace); sun.intensity = peak; sun.visible = peak > .01; scene.environment = pm;
   const lum = (a) => .2126 * a[0] + .7152 * a[1] + .0722 * a[2], total = lum(E) * (.35 + .65 * m.sun[1]) + lum(m.skyE); sky0 = SKIES[name][1] * 5.6 / total; pipeline.film.uniforms.tint.value.set(...(night ? [.72, .88, 1.3] : [1, 1, 1])); pipeline.film.uniforms.sat.value = night ? .72 : name === 'goegap' ? .88 : 1.12;
-  const a = pipeline.air.uniforms, sv = new T.Vector3(...E); a.sky.value = view; a.env.value = env; a.k.value = m.k; a.skyShift.value = -turn / 6.2831853; a.sunE.value.copy(sv); a.haze.value = { goegap: .55, goegap_road: 1.5, klippad_sunrise_2: 1.6 }[name] || 1; a.skyGain.value = name === 'goegap' ? 3.2 : 1;
+  const a = pipeline.air.uniforms, sv = new T.Vector3(...E); a.sky.value = view; a.env.value = env; a.k.value = m.k; a.skyShift.value = -turn / 6.2831853; a.sunE.value.copy(sv); a.haze.value = { goegap: .55, goegap_road: 1.5, klippad_sunrise_2: 1.6 }[name] || 1; a.skyGain.value.set(...(name === 'goegap' ? [6, 6.4, 5.2] : [1, 1, 1])); U.cloud.value = { klippad_sunrise_2: .75, goegap_road: .6, goegap: .7 }[name] || 0;
   if (rays) { const u = rays.uniforms; u.env.value = env; u.sunE.value.copy(sv); u.sky.value.set(...m.skyE).multiplyScalar(.318); u.spread.value = .009; } creatures?.sun.value.copy(sv); pipeline.film.uniforms.sunC.value.copy(sv).multiplyScalar(.02); pipeline.cut(); expose();
   document.querySelectorAll('#skies button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sky === name));
 }
@@ -60,18 +60,18 @@ function resize() {
 
 async function start() {
   const [w, materials] = await Promise.all([loadWorld(), fetch('materials.json').then(r => r.json())]); meta = w; const names = Object.keys(SPECIES), loaded = await Promise.all(names.map(assets.model)), meshes = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
-  const faces = cliffs(meta); seat(faces, meshes); const list = scatter(meta, faces, Object.fromEntries(names.map(n => [n, meshes[n].length])), tier.density); const ground = buildGround(materials, assets.texture); scene.add(ground.group);
+  const faces = cliffs(meta); seat(faces, meshes); const list = scatter(meta, faces, Object.fromEntries(names.map(n => [n, meshes[n].length])), tier.density); const ground = buildGround(materials, assets.texture, tier); scene.add(ground.group);
   flora = buildFlora({ scene, renderer, tier, meshes, materials, texture: assets.texture, list });
   // The same rocks serve ray tracing and collisions.
   const solid = [], mat = new T.Matrix4(), rot = new T.Quaternion(), n = new T.Vector3(), up = new T.Vector3(0, 1, 0);
   for (const name of names.filter(n => SPECIES[n].rock === 2 && n !== 'namaqualand_boulders_01' || n === 'dead_quiver_trunk' || n.startsWith('quiver'))) { const id = name === 'quiver_tree_01' ? name + '_trunk' : name, c = materials.models[id].mean;
-    for (const p of list[name]) { n.set(p[5], Math.sqrt(Math.max(.05, 1 - p[5] ** 2 - p[6] ** 2)), p[6]); rot.setFromUnitVectors(up, n).multiply(new T.Quaternion().setFromAxisAngle(up, p[4])); mat.compose(new T.Vector3(p[0], p[1], p[2]), rot, new T.Vector3(p[3], p[3], p[3]));
+    for (const p of list[name]) { if (Math.hypot(p[0], p[2]) > 190) continue; n.set(p[5], Math.sqrt(Math.max(.05, 1 - p[5] ** 2 - p[6] ** 2)), p[6]); rot.setFromUnitVectors(up, n).multiply(new T.Quaternion().setFromAxisAngle(up, p[4])); mat.compose(new T.Vector3(p[0], p[1], p[2]), rot, new T.Vector3(p[3], p[3], p[3]));
       let g; if (name.startsWith('quiver')) { const b = meshes[name][0][0][0].boundingBox; g = new T.CylinderGeometry(.09, .16, (b.max.y) * .8, 7, 1).translate(0, b.max.y * .4, 0); g.deleteAttribute('normal'); } else { g = new T.BufferGeometry(); g.setAttribute('position', meshes[name][p[8]][1][0].attributes.position); g.setIndex(meshes[name][p[8]][1][0].index); }
       g.deleteAttribute('uv'); g = g.clone().applyMatrix4(mat); const k = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < k.length; i++) k[i] = Math.min(.8, c[i % 3] * 1.3); g.setAttribute('color', new T.BufferAttribute(k, 3)); g.setIndex([...g.index.array]); solid.push(g); } }
-  const rocks = mergeGeometries(solid); if (tier.rays) rays = new RayTracer(renderer, [...traceGround(), rocks]);
+  const rocks = mergeGeometries(solid); rays = new RayTracer(renderer, tier.rays ? [...traceGround(), rocks] : null);
   pipeline = new Pipeline(renderer, scene, camera, rays); if (rays) rays.enabled = $('rays').checked; player = new Player(camera, canvas, rocks.clone()); player.onStep = (s) => sound.step(s, camera);
-  creatures = await life(scene, assets); await assets.ready(); $('enter').textContent = 'Growing flowers'; await new Promise(r => setTimeout(r, 30)); flora.build(); resize(); await sky(q.get('sky') in SKIES ? q.get('sky') : 'rogland_sunset');
-  const z0 = 14; player.place(track(z0) - 4.2, z0, -.12, -.05); if (q.has('at')) { const [x, z, yaw, pitch, eye] = q.get('at').split(',').map(Number); player.place(x, z, yaw, pitch || 0); if (eye) { player.eye = eye; player.low = eye < 1; player.apply(0); } }
+  creatures = await life(scene, assets); await assets.ready(); $('enter').textContent = 'Growing flowers'; await new Promise(r => setTimeout(r, 30)); flora.build(); resize(); await sky(q.get('sky') in SKIES ? q.get('sky') : 'goegap_road');
+  const z0 = 14; player.place(track(z0) - 4.2, z0, -.6, -.03); if (q.has('at')) { const [x, z, yaw, pitch, eye] = q.get('at').split(',').map(Number); player.place(x, z, yaw, pitch || 0); if (eye) { player.eye = eye; player.low = eye < 1; player.apply(0); } }
   pipeline.vision.mode(q.get('vision') || 'Balanced'); $('vision').value = pipeline.vision.name; if (q.has('split')) { $('split').checked = true; pipeline.compare = .5; }
   renderer.compile(scene, camera); requestAnimationFrame(tick); $('enter').disabled = false; $('enter').textContent = 'Walk in'; $('bar').hidden = true; $('intro').classList.remove('loading'); if (q.has('auto')) enter(true);
   Object.assign(window, { NQ: { renderer, scene, camera, pipeline, player, flora, rays, tier, U, sound, sky, meta, list, sun, meshes, materials, ground, creatures, frames, T } });
@@ -98,7 +98,7 @@ hold('jump', () => { player.hop = true; }); hold('duck', (b) => { player.low = !
 const panel = (open = $('panel').hidden) => { $('panel').hidden = !open; $('gear').setAttribute('aria-expanded', open); if (open) document.exitPointerLock?.(); };
 $('gear').onclick = () => panel(); canvas.addEventListener('pointerdown', () => panel(false)); addEventListener('keydown', (e) => { if (e.code === 'Tab' && !$('hud').hidden && $('panel').hidden) { e.preventDefault(); panel(true); $('skies').querySelector('button').focus(); } if (e.code === 'Escape') panel(false); if (e.code === 'KeyH' && !e.target.closest('input,select')) $('stats').hidden = $('gear').hidden = !$('gear').hidden; });
 $('vision').oninput = (e) => pipeline.vision.mode(e.target.value); $('split').oninput = (e) => { pipeline.compare = e.target.checked ? .5 : 0; }; $('exposure').oninput = expose; $('volume').oninput = (e) => sound.volume(+e.target.value); $('output').oninput = (e) => sound.output(e.target.value);
-$('rays').oninput = (e) => { if (rays) rays.enabled = e.target.checked; }; if (!tier.rays) { $('rays').checked = false; $('rays').disabled = true; }
+$('rays').oninput = (e) => { if (rays) rays.enabled = e.target.checked; }; if (!tier.rays) $('rays').parentElement.lastChild.textContent = ' Bounce light';
 $('detail').value = TIERS[q.get('quality')] ? q.get('quality') : ''; $('detail').oninput = (e) => { const u = new URL(location.href); e.target.value ? u.searchParams.set('quality', e.target.value) : u.searchParams.delete('quality'); u.searchParams.set('at', [player.pos.x, player.pos.z, player.yaw, player.pitch].map(v => v.toFixed(2))); u.searchParams.set('sky', current); location.href = u; };
 $('scale').oninput = (e) => { manual = +e.target.value; auto = manual < 25; scale = auto ? tier.scale : manual / 100; resize(); };
 const save = () => { if (!tracing) pipeline.render(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'namaqualand.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); }); };

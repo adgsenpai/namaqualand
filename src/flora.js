@@ -19,13 +19,14 @@ const LEAF = /* glsl */`
 export function buildFlora({ scene, renderer, tier, meshes, materials, texture, list }) {
   const group = new T.Group(); scene.add(group);
   const kinds = [], near = []; // one kind per species variant
+const ghost = (m) => { const g = new T.MeshBasicMaterial({ map: m.map, side: m.side, colorWrite: false, depthWrite: false }); g.customProgramCacheKey = () => 'ghost'; g.onBeforeCompile = (s) => { s.vertexShader = 'void main(){ gl_Position=vec4(2.,2.,2.,1.); }'; s.fragmentShader = 'void main(){ gl_FragColor=vec4(0.); }'; }; return g; };
   const dummy = new T.Sphere(new T.Vector3(), 1e6);
   for (const name in SPECIES) {
     const spec = SPECIES[name], leafy = !spec.rock, parts = spec.parts || [''];
     const mats = parts.map((part) => {
       const id = name + (part && '_' + part), info = materials.models[id], leaf = info.foliage && leafy;
       const arm = texture(`tex/${id}_arm.webp`), m = new T.MeshStandardMaterial({ map: texture(`tex/${id}_diff.webp`, 'hero'), normalMap: texture(`tex/${id}_nor.webp`), roughnessMap: arm, aoMap: arm, side: leafy || spec.rock === 2 ? T.DoubleSide : T.FrontSide, metalness: 0 });
-      m.normalScale.y = -1; if (!leafy) m.color.setScalar(spec.rock === 2 ? 1.22 : 1.25);
+      m.normalScale.y = -1; if (!leafy) m.color.setScalar(spec.rock === 2 ? 1.22 : 1.25); else m.color.setScalar(spec.gain || 1);
       const uniforms = { sway: { value: spec.sway || 0 }, thinK: { value: leaf ? spec.thin : 0 }, armMap: { value: arm } }, tall = spec.big ? '2.' : '.5';
       const head = INSTANCE + 'attribute float iF; varying float vF, vR;', begin = `vec3 transformed=bend(turn()*(position*iA.w),iA.xyz,${tall})+iA.xyz; vF=iF; vR=iB.w;`;
       patch(m, {
@@ -39,7 +40,7 @@ export function buildFlora({ scene, renderer, tier, meshes, materials, texture, 
         Object.assign(s.uniforms, U, uniforms); s.vertexShader = head + '\n' + s.vertexShader.replace('#include <begin_vertex>', begin.replace('iF;', 'iF; if(abs(iF)<.5) transformed=vec3(1e9);'));
         s.fragmentShader = LEAF + '\n' + s.fragmentShader.replace('#include <map_fragment>', info.alpha ? 'if(cut(map,vMapUv)<.4) discard;' : '');
       };
-      return { m, depth };
+      return { m, depth, ghost: ghost(m) };
     });
     meshes[name].forEach((lods, v) => {
       const kind = { name, spec, box: new T.Box3(), lods: [], v, geo: lods[0], mats };
@@ -49,9 +50,11 @@ export function buildFlora({ scene, renderer, tier, meshes, materials, texture, 
         [a, b, f].forEach(x => x.setUsage(T.DynamicDrawUsage)); const set = { a, b, f, count: 0, draw: [] };
         geos.forEach((g, i) => {
           const q = new T.InstancedBufferGeometry(); q.index = g.index; Object.assign(q.attributes, g.attributes); q.setAttribute('iA', a); q.setAttribute('iB', b); q.setAttribute('iF', f); q.boundingSphere = dummy; q.instanceCount = 0;
-          const mesh = new T.Mesh(q, mats[Math.min(i, mats.length - 1)].m); mesh.customDepthMaterial = mats[Math.min(i, mats.length - 1)].depth; mesh.castShadow = !(spec.rock === 1 && l) ; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; group.add(mesh); set.draw.push(mesh);
+          const mesh = new T.Mesh(q, mats[Math.min(i, mats.length - 1)].m); mesh.customDepthMaterial = mats[Math.min(i, mats.length - 1)].depth; mesh.castShadow = l === 0 ? !!spec.rock : spec.rock === 2; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false; group.add(mesh); set.draw.push(mesh);
         });
         kind.lods.push(set);
+        // Leafy plants cast shadows with the middle mesh at every distance. It never shows in the picture.
+        if (l && leafy) { const c = { a: a.clone(), b: b.clone(), f: f.clone(), count: 0, draw: [] }; [c.a, c.b, c.f].forEach(x => x.setUsage(T.DynamicDrawUsage)); geos.forEach((g, i) => { const q = new T.InstancedBufferGeometry(); q.index = g.index; Object.assign(q.attributes, g.attributes); q.setAttribute('iA', c.a); q.setAttribute('iB', c.b); q.setAttribute('iF', c.f); q.boundingSphere = dummy; q.instanceCount = 0; const k = Math.min(i, mats.length - 1), mesh = new T.Mesh(q, mats[k].ghost); mesh.customDepthMaterial = mats[k].depth; mesh.castShadow = true; mesh.frustumCulled = false; mesh.visible = false; group.add(mesh); c.draw.push(mesh); }); kind.lods.push(c); }
       });
       kinds.push(kind);
     });
@@ -80,10 +83,10 @@ export function buildFlora({ scene, renderer, tier, meshes, materials, texture, 
           .multiply(new T.Matrix4().makeScale(tile / 2 * pad / hw, tile / 2 * pad / hh, .45 / (R + half))).multiply(view).multiply(new T.Matrix4().makeTranslation(0, -cy, 0));
         k.geo.forEach((g, gi) => {
           const { m: src } = k.mats[Math.min(gi, k.mats.length - 1)];
-          const mat = new T.ShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: { map: { value: src.map }, arm: { value: src.roughnessMap }, thin: { value: k.spec.thin } },
+          const mat = new T.ShaderMaterial({ glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: { map: { value: src.map }, arm: { value: src.roughnessMap }, thin: { value: k.spec.thin }, gain: { value: k.spec.gain || 1 } },
             vertexShader: 'out vec2 q; out vec3 n; void main(){ q=uv; n=normal; gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); }',
-            fragmentShader: `in vec2 q; in vec3 n; uniform sampler2D map, arm; uniform float thin; layout(location=0) out vec4 a; layout(location=1) out vec4 b;
-              void main(){ vec4 c=texture(map,q,-1.); if(c.a<.45) discard; vec4 r=texture(arm,q); a=vec4(sqrt(c.rgb*mix(.45,1.,r.r)),1.); b=vec4(normalize(n)*.5+.5,thin*r.b); }` });
+            fragmentShader: `in vec2 q; in vec3 n; uniform sampler2D map, arm; uniform float thin, gain; layout(location=0) out vec4 a; layout(location=1) out vec4 b;
+              void main(){ vec4 c=texture(map,q,-1.); if(c.a<.45) discard; vec4 r=texture(arm,q); a=vec4(sqrt(c.rgb*gain*mix(.45,1.,r.r)),1.); b=vec4(normalize(n)*.5+.5,thin*r.b); }` });
           const mesh = new T.Mesh(g, mat); mesh.matrixAutoUpdate = false; mesh.matrix.copy(m); mesh.frustumCulled = false; stage.add(mesh); trash.push(mat);
         });
       }
@@ -109,7 +112,8 @@ export function buildFlora({ scene, renderer, tier, meshes, materials, texture, 
       patch(m, {
         uniforms, flora: true, vertexHead: head, vertexNormal: 'vec3 objectNormal=vec3(0.,1.,0.);', vertexBegin: 'vec3 transformed=card(cameraPosition,false,vec3(0.));', fragmentHead: frag,
         map: `float n1=ign(gl_FragCoord.xy), n2=fract(n1*7.31+.37); if(n1<1.-vF) discard; vec2 cellId=n2<vW?vS.zw:vS.xy, uvA=(cellId+vQ)/grid; float ss=max(length(dFdx(vQ)),length(dFdy(vQ)))*vec2(textureSize(atlasA,0)).x/grid.x; float lod=clamp(log2(max(ss,1e-3))-.35,0.,5.);
-          vec4 ca=textureLod(atlasA,uvA,lod), cn=textureLod(atlasN,uvA,lod); float cover=ca.a*(1.+.3*lod); if(cover<.12+.7*fract(n1*3.17+.11)) discard; ca.rgb/=ca.a; vec3 pc=ca.rgb*ca.rgb; float pl=dot(pc,vec3(.3,.5,.2)); pc=max(vec3(0.),pl+(pc-pl)*(1.+.14*lod)); diffuseColor.rgb=pc*mix(.9,1.22,vR); float thin=cn.a/ca.a; vec3 ln=cn.rgb/ca.a*2.-1.;`,
+          vec4 ca=textureLod(atlasA,uvA,lod), cn=textureLod(atlasN,uvA,lod); float cover=ca.a*(1.+.3*lod); if(cover<.12+.7*fract(n1*3.17+.11)) discard; ca.rgb/=ca.a; vec3 pc=ca.rgb*ca.rgb; float pl=dot(pc,vec3(.3,.5,.2)); pc=max(vec3(0.),pl+(pc-pl)*(1.+${big ? '0.' : '.1'}*lod)); diffuseColor.rgb=pc*mix(.9,1.22,vR); float deep=smoothstep(25.,140.,distance(wP,cameraPosition)); ${big ? 'diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(pl),diffuseColor.rgb,.7)*.62,deep);' : ''} float thin=cn.a/ca.a*mix(1.,.35,deep); vec3 ln=cn.rgb/ca.a*2.-1.;`,
+        sun: big ? '' : 'sunSeen*=mix(1.,.68,smoothstep(20.,36.,distance(wP,cameraPosition)));', // flowers cast no mapped shadows there
         normal: 'vec3 wn=vec3(vYaw.x*ln.x+vYaw.y*ln.z,ln.y,-vYaw.y*ln.x+vYaw.x*ln.z); normal=normalize((viewMatrix*vec4(normalize(wn+vec3(0.,.25,0.)),0.)).xyz);',
       });
       const depth = new T.MeshDepthMaterial({ side: T.DoubleSide }); depth.customProgramCacheKey = () => 'cd' + big;
@@ -142,6 +146,7 @@ export function buildFlora({ scene, renderer, tier, meshes, materials, texture, 
     // Keep casters just outside the view, so their shadows do not pop.
     ball.center.set(p[0], p[1] + it.r * .4, p[2]); ball.radius = it.r + (d < 30 ? 3.5 : 1); if (!frustum.intersectsSphere(ball)) return;
     const j = (p[7] - .5) * 1.2, f1 = 1 - ss(r1 - 1, r1 + 1, d + j); if (f1 <= 0) return; const w = Math.max(.4, r0 * .08), f0 = 1 - ss(r0 - w, r0 + w, d);
+    if (k.lods[2] && d < 45 + it.r) push(k.lods[2], p, 1.01);
     if (f0 > 0) push(k.lods[0], p, f0 >= 1 ? 1.01 : f0); if (f0 < 1) push(k.lods[1], p, f1 < 1 ? f1 : f0 > 0 ? -(1 - f0) : 1.01);
   }
   function update(camera) {

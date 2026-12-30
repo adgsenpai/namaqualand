@@ -22,7 +22,7 @@ Add `?quality=phone`, `low`, `medium` or `high` to choose a detail level. Withou
 
 **Plants.** `tools/models.py` runs in Blender. It makes two levels of detail for each scanned variant, dropping whole leaves at random and enlarging the rest. Beyond about nine metres, flowers become images that your GPU bakes from the same meshes at start-up, seen from eight directions and lit with their own normals. Leaves and petals transmit sunlight.
 
-**Ray tracing.** The ground, cliffs, boulders and trunks form a bounding volume hierarchy. Each pixel at half resolution sends one ray for sky and bounce light and one towards the sun. Rays check the depth buffer first, so petals block and colour nearby light. Results accumulate over frames and light the next frame. Near sun shadows use cascaded shadow maps. The light tier for integrated GPUs and phones has no ray tracing.
+**Ray tracing.** The ground, cliffs, boulders and trunks form a bounding volume hierarchy. Each pixel at half resolution sends one ray for sky and bounce light. Where that ray lands on something in view, it picks up the finished light there, so bounces build up over frames. Far pixels send another ray towards the sun, and a third tests a random point in the air for sunlight, which gives hills shadows in the haze. Rays check the depth buffer first, so petals block and colour nearby light. Near sun shadows use cascaded shadow maps. Phones and integrated GPUs use only the depth buffer, for nearby bounce light and occlusion.
 
 **Path tracing.** "Path-trace this view" traces up to five bounces through the actual plant meshes near the camera, including light through petals. The real-time picture fills the distance.
 
@@ -41,7 +41,7 @@ node tools/check.mjs http://127.0.0.1:5199/ /tmp        # behaviour checks in Ch
 node tools/phone.mjs http://127.0.0.1:5199/ /tmp        # touch checks in an emulated phone
 ```
 
-The processed assets are in `public/`. To rebuild them you need Blender, Python with NumPy, SciPy and Pillow, and FFmpeg. Run `tools/fetch.py` and `tools/fetch_extra.py`, then `models.py`, `pack.sh`, `textures.py`, `sky.py`, `skypack.py` and `terrain.py`. `tools/audio.py` also needs the field recordings below in `.cache/audio`.
+The processed assets are in `public/`. To rebuild them you need Blender, Python with NumPy, SciPy and Pillow, and FFmpeg. Run `tools/fetch.py`, `tools/fetch_extra.py` and `tools/fetch_grass.py`, then `models.py`, `turf.py`, `pack.sh`, `textures.py`, `sky.py`, `skypack.py`, `terrain.py` and `small.py`. `tools/audio.py` also needs the field recordings below in `.cache/audio`.
 
 ## Credits
 

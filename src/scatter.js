@@ -6,7 +6,7 @@ import { height, normal, bloom, track, mask, rng, noise, fbm, smooth } from './w
 export const SPECIES = {
   flower_ursinia: { r: [3.4, 9], sway: 1, thin: .95 }, flower_gazania: { r: [3.6, 9], sway: .8, thin: .95 }, flower_empodium: { r: [4, 9], sway: 1, thin: .95 },
   flower_heliophila: { r: [3, 9], sway: 1.2, thin: .8 }, flower_stinkkruid: { r: [3, 9], sway: .9, thin: .8 }, crystalline_iceplant: { r: [3, 8], sway: .1, thin: .5 },
-  cheiridopsis_succulent: { r: [3.5, 10], sway: 0, thin: .35 }, leipoldtia_schultzei: { r: [4.5, 14], sway: .35, thin: .8 },
+  grass_bermuda_01: { r: [3.4, 9], sway: .8, thin: .8, gain: 1.75 }, cheiridopsis_succulent: { r: [3.5, 10], sway: 0, thin: .35 }, leipoldtia_schultzei: { r: [4.5, 14], sway: .35, thin: .8 },
   didelta_spinosa: { r: [8, 30], sway: .5, thin: .9, big: 1 }, othonna_cerarioides: { r: [8, 30], sway: .4, thin: .5, big: 1 }, searsia_burchellii: { r: [9, 34], sway: .35, thin: .6, big: 1 },
   searsia_lucida: { r: [9, 32], sway: .4, thin: .6, big: 1 }, wild_rooibos_bush: { r: [6, 22], sway: .7, thin: .6, big: 1 },
   quiver_tree_01: { r: [16, 90], sway: .12, thin: .45, big: 1, parts: ['trunk', 'leaf'] }, quiver_tree_02: { r: [14, 80], sway: .12, thin: .45, big: 1 },
@@ -19,6 +19,10 @@ export function cliffs(meta) {
   const out = []; meta.koppies.forEach(([x, z, w], i) => {
     const toPath = Math.atan2(track(z) - x, 0), face = (turn, id, size, at) => { const dir = toPath + turn, s = Math.sin(dir), c = Math.cos(dir); out.push({ name: 'namaqualand_cliff_0' + id, size, dir, x: x + s * w * at, z: z + c * w * at, foot: height(x + s * w * (at + .16), z + c * w * (at + .16)) - .55 }); };
     if (i === 0) { face(.12, 2, 1, .5); face(2.35, 1, 1.15, .55); face(-1.7, 1, 1.05, .6); } else if (i === 1) { face(-.2, 1, 1.25, .55); face(1.45, 1, .95, .62); } else if (i === 3) { face(.25, 2, .85, .5); face(-1.8, 1, 1, .6); } else { face(.1, 1, 1.15, .55); face(2.1, 1, .95, .6); }
+    // Smaller faces fill the gaps between them in two tiers, so that no flank is bare.
+    const used = out.filter(f => Math.hypot(f.x - x, f.z - z) < w * 1.2).map(f => [f.dir, f.name.endsWith('02') ? .95 : .5]), q = rng(300 + i);
+    for (let k = 0; k < 9; k++) { const turn = k * .698 + q() * .3, dir = toPath + turn; if (used.some(([d, r]) => Math.abs(Math.atan2(Math.sin(d - dir), Math.cos(d - dir))) < r)) continue; face(turn, 1, .85 + q() * .5, .5 + q() * .22); }
+    for (let k = 0; k < 4; k++) face(k * 1.571 + q() * .9, 1, .8 + q() * .4, .16 + q() * .12);
   }); return out;
 }
 export function scatter(meta, faces, variants, density = 1) {
@@ -44,9 +48,9 @@ export function scatter(meta, faces, variants, density = 1) {
   } });
   // Lone boulders beside the track and across the plain.
   for (const [x, z, id, s, yaw] of [[-4.6, 9, 4, .62, 1], [5.4, -9, 3, .72, 2.2], [-9, -21, 2, .9, .3], [15.5, 3, 4, .95, 4], [13, 6.2, 6, .9, 1], [-13, 27, 3, 1, 5], [4.5, 25.5, 5, 1.1, 2], [-3, -48, 4, 1.05, 3], [16, -58, 2, 1.2, 1.4]]) { put('namaqualand_boulder_0' + id, x, z, s, { sink: .22 * s, yaw, tilt: .7, wide: 1.5 }); blocked.push([x, z, 1.05 * s]); }
-  for (let i = 0; i < 150; i++) {
-    const a = R() * 6.2832, d = 30 + 190 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.abs(x - track(z)) < 4 || !free(x, z, 1) || fbm(x * .04, z * .04, 71) < .5) continue;
-    const id = 2 + (R() * 5 | 0), s = .5 + R() * R() * 1.8; put('namaqualand_boulder_0' + id, x, z, s, { sink: .28 * s, tilt: .7, wide: 1.6 }); blocked.push([x, z, 1.05 * s]);
+  for (let i = 0; i < 520; i++) {
+    const a = R() * 6.2832, d = 30 + 260 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.abs(x - track(z)) < 4 || !free(x, z, 1) || fbm(x * .04, z * .04, 71) < .5) continue;
+    const id = 2 + (R() * 5 | 0), s = (.5 + R() * R() * 1.8) * (1 + 1.6 * smooth(90, 200, d)); put('namaqualand_boulder_0' + id, x, z, s, { sink: .28 * s, tilt: .7, wide: 1.6 }); blocked.push([x, z, 1.05 * s]);
   }
   // Quiver trees stand on the rocky ground around the koppies.
   const trees = [[8.6, -17, 0, 1.25], [-7.4, -6, 1, 1.15], [20, -14, 0, 1.4], [11.5, -29, 1, 1.35], [-24, 0, 0, 1.3], [-27.5, 13, 1, 1.4], [-17, -62, 0, 1.45], [17, 38, 0, 1.3], [39, 33, 1, 1.4]];
@@ -56,7 +60,7 @@ export function scatter(meta, faces, variants, density = 1) {
   }
   for (const [x, z, kind, s] of trees) {
     put(kind ? 'quiver_tree_02' : 'quiver_tree_01', x, z, s, { tilt: .1, sink: .06, v: 0 }); blocked.push([x, z, .5]);
-    for (let i = 0; i < 5; i++) { const a = R() * 6.28, d = .4 + R() * 1.7; put(['dry_quiver_leaf', 'dry_quiver_leaf', 'dead_quiver_branch_01', 'bark_debris_01', 'dead_quiver_branch_02'][i], x + Math.sin(a) * d, z + Math.cos(a) * d, .8 + R() * .5, { tilt: 1 }); }
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28, d = .4 + R() * 1.7; const k = ['dry_quiver_leaf', 'dry_quiver_leaf', 'dead_quiver_branch_01', 'bark_debris_01', 'dead_quiver_branch_02'][i]; const c = list[k].length; put(k, x + Math.sin(a) * d, z + Math.cos(a) * d, .8 + R() * .5, { tilt: 1 }); if (k.includes('branch') && list[k].length > c) { const p = list[k].at(-1), t = R() * 6.28; p[5] = Math.sin(t) * .97; p[6] = Math.cos(t) * .97; p[1] += .05; } }
   }
   for (const [x, z, yaw] of [[10.2, -20.5, 1], [-22, -4, 3], [-30, 20, 5]]) { put('dead_quiver_trunk', x, z, 1.1, { yaw: 0 }); const p = list.dead_quiver_trunk.at(-1); p[5] = Math.sin(yaw) * .985; p[6] = Math.cos(yaw) * .985; p[1] += .12; }
   // Shrubs
@@ -68,6 +72,10 @@ export function scatter(meta, faces, variants, density = 1) {
     const k = near ? (t < .6 ? 'wild_rooibos_bush' : 'othonna_cerarioides') : t < .22 ? 'didelta_spinosa' : t < .5 ? 'othonna_cerarioides' : t < .64 ? 'searsia_burchellii' : t < .8 ? 'searsia_lucida' : 'wild_rooibos_bush';
     const s = k === 'searsia_burchellii' ? .45 + R() * .3 : k === 'searsia_lucida' ? .5 + R() * .4 : k === 'wild_rooibos_bush' ? .9 + R() * .7 : .55 + R() * .45;
     put(k, x, z, s, { tilt: .15, sink: .02 }); blocked.push([x, z, k.startsWith('searsia') ? .7 * s : .35 * s]);
+  }
+  for (let i = 0; i < 6500 * density; i++) {
+    const a = R() * 6.2832, d = 95 + 200 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.max(Math.abs(x), Math.abs(z)) > 300 || fbm(x * .03, z * .03, 84) < .4 + R() * .18) continue;
+    const t = R(), k = t < .34 ? 'didelta_spinosa' : t < .68 ? 'othonna_cerarioides' : t < .84 ? 'searsia_burchellii' : 'searsia_lucida'; put(k, x, z, (k[0] === 's' ? .7 : 1.05) * (1 + R() * .9), { tilt: .15, sink: .05 });
   }
   // Grid lookups keep the flower tests fast.
   const G = new Map(); for (const q of blocked) { const m = Math.ceil(q[2] / 4); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const key = ((q[0] / 4 | 0) + i) * 1000 + (q[1] / 4 | 0) + j; (G.get(key) || G.set(key, []).get(key)).push(q); } }
@@ -85,6 +93,11 @@ export function scatter(meta, faces, variants, density = 1) {
     }
   };
   sow(0, 58, .19 / Math.sqrt(density), .95); sow(58, 112, .42 / Math.sqrt(density), 1.35); sow(112, 200, .85 / Math.sqrt(density), 2.1);
+  // Short spring grass between the flowers.
+  for (const [inner, outer, step, grow] of [[0, 34, .5, 1], [34, 62, .85, 1.5]]) { const st = step / Math.sqrt(density); for (let z = -outer; z < outer; z += st) for (let x = -outer; x < outer; x += st) {
+    const px = x + (R() - .5) * st * 1.6, pz = z + (R() - .5) * st * 1.6, d = Math.max(Math.abs(px), Math.abs(pz)); if (d < inner || d >= outer) continue; bloom(px, pz, b);
+    const wet = noise(px * .21, pz * .21, 66), edge = smooth(.04, .2, b.path) * (1 - smooth(.3, .5, b.path)); if (R() > b.open * (.12 + 1.05 * smooth(.3, .62, wet) * (.35 + b.cover)) + .5 * edge || !clear(px, pz, .02)) continue;
+    put('grass_bermuda_01', px, pz, grow * (.75 + R() * .75), { tilt: .8, v: wet < .4 || R() < .16 ? 2 : R() < .55 ? 0 : 1 }); } }
   // Loose stone, denser near rock and along the edges of the track.
   for (let i = 0; i < 26000; i++) {
     const x = (R() - .5) * 170, z = (R() - .5) * 190; bloom(x, z, b); const edge = smooth(.03, .3, b.path) * (1 - smooth(.7, .98, b.path));

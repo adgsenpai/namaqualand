@@ -49,7 +49,7 @@ export function seat(cliffs, meshes) {
       const wx = (i + .5) * cell_ - HALF - x, wz = (j + .5) * cell_ - HALF - z, lx = (wx * c - wz * s) / size, lz = (wx * s + wz * c) / size, u = (lx - b.min.x) / st, v = (lz - b.min.z) / st; if (v > nv - 1) continue;
       const side = Math.max(0, -u, u - nu + 1) * st * size, back = Math.max(0, -v) * st * size, uc = Math.max(0, Math.min(nu - 1, u)), vc = Math.max(0, v); let a = 0, w = 0;
       for (let q = -1; q <= 1; q++) for (let r = 0; r <= 1; r++) { const h = G[Math.max(0, Math.min(nu - 1, Math.round(uc) + q)) + nu * Math.min(nv - 1, Math.round(vc) + r)]; if (h >= 0) { a += h; w++; } } if (!w) continue;
-      const wave = 1 + .35 * (noise(wx * .16 + x, wz * .16, 12) - .5), fade = smooth(8 * wave, .4, side) * smooth(17 * wave, 1.5, back), k = j * N + i, rough = back + side > .5 ? (Math.abs(noise(wx * .33 + x, wz * .33, 14) - .5) * 2.6 + Math.abs(noise(wx * .9, wz * .9 + z, 15) - .5) * 1.1 - .75) * smooth(.5, 3, back + side) : 0, t = foot + (a / w * .97 - .42) * size + rough; if (t > H[k]) { H[k] += (t - H[k]) * fade; M[k * 4 + 1] = Math.max(M[k * 4 + 1], 200 * fade); }
+      const wave = 1 + .35 * (noise(wx * .16 + x, wz * .16, 12) - .5), fade = smooth(4.5 * wave, .3, side) * smooth(11 * wave, 1.2, back), k = j * N + i, rough = back + side > .5 ? (Math.abs(noise(wx * .33 + x, wz * .33, 14) - .5) * 2.6 + Math.abs(noise(wx * .9, wz * .9 + z, 15) - .5) * 1.1 - .75) * smooth(.5, 3, back + side) : 0, t = foot + (a / w * .97 - .42) * size + rough; if (t > H[k]) { H[k] += (t - H[k]) * fade; M[k * 4 + 1] = Math.max(M[k * 4 + 1], 200 * fade); }
     }
   }
 }
@@ -79,7 +79,7 @@ export function groundColour(b, out) {
   out[3] = w; return out;
 }
 
-export function buildGround(materials, loadTexture) {
+export function buildGround(materials, loadTexture, tier) {
   const group = new T.Group(), b = {}, c = [0, 0, 0, 0], B = 512, span = 440;
   const data = new Uint8Array(B * B * 4);
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
@@ -88,39 +88,52 @@ export function buildGround(materials, loadTexture) {
   }
   const map = new T.DataTexture(data, B, B); map.minFilter = T.LinearMipmapLinearFilter; map.magFilter = T.LinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
   const md = new Uint8Array(M.buffer.slice(0)), masks = new T.DataTexture(md, N, N); masks.minFilter = T.LinearMipmapLinearFilter; masks.magFilter = T.LinearFilter; masks.generateMipmaps = true; masks.needsUpdate = true;
-  const names = ['gravelly_sand', 'sandy_gravel_02', 'rock_face'], tex = {};
+  const names = ['gravelly_sand', 'sandy_gravel_02', 'rock_face', 'cliff_side'], tex = {};
   names.forEach((n, i) => { tex['gD' + i] = { value: loadTexture(`tex/${n}_diffh.webp`, 'hero') }; tex['gN' + i] = { value: loadTexture(`tex/${n}_norr.webp`, 'hero') }; });
   const material = new T.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   patch(material, {
     uniforms: { ...tex, bloomMap: { value: map }, maskMap: { value: masks } },
     vertexHead: 'varying vec3 gP; varying vec3 gNw;', vertexBegin: '#include <begin_vertex>\n gP = position; gNw = normal;',
     fragmentHead: `varying vec3 gP; varying vec3 gNw;
-      uniform sampler2D gD0, gD1, gD2, gN0, gN1, gN2, bloomMap, maskMap; vec4 gNR; float gCav;
+      uniform sampler2D gD0, gD1, gD2, gD3, gN0, gN1, gN2, gN3, bloomMap, maskMap; vec4 gNR; float gCav, gSteep, gField; vec3 gCn; vec2 gX, gY;
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); 
         vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
       // Two rotated scales hide the tile period.
       void layer(sampler2D d, sampler2D n, vec2 p, float s, float mixer, out vec4 col, out vec4 nr){
-        vec2 a=p/s, b=mat2(.8,.6,-.6,.8)*p/(s*1.73)+.37; vec4 c0=texture(d,a), c1=texture(d,b); vec4 n0=texture(n,a), n1=texture(n,b);
+        vec2 a=p/s, b=mat2(.8,.6,-.6,.8)*p/(s*1.73)+.37; vec2 ax=gX/s, ay=gY/s, bx=mat2(.8,.6,-.6,.8)*gX/(s*1.73), by=mat2(.8,.6,-.6,.8)*gY/(s*1.73); vec4 c0=textureGrad(d,a,ax,ay), c1=textureGrad(d,b,bx,by), n0=textureGrad(n,a,ax,ay), n1=textureGrad(n,b,bx,by);
         n0.xy=n0.xy*2.-1.; n1.xy=transpose(mat2(.8,.6,-.6,.8))*(n1.xy*2.-1.); float w=smoothstep(.42,.58,mixer+(c1.a-c0.a)*.22);
         col=mix(c0,c1,w); col.rgb=col.rgb*col.rgb*(col.rgb*.305+.695); nr=mix(n0,n1,w); }`,
     map: `
-      vec2 q=gP.xz; float dist=length(gP-cameraPosition), mixer=vn(q*.31)*.6+vn(q*.83)*.4, patchy=vn(q*.075)*.65+vn(q*.27+9.)*.35;
-      vec3 m=texture(maskMap, q/${SIZE}.+.5).rgb; vec4 c0,c1,c2,n0,n1,n2;
+      vec2 q=gP.xz; gX=dFdx(q); gY=dFdy(q); float dist=length(gP-cameraPosition); vec3 m=texture(maskMap, q/${SIZE}.+.5).rgb;
+      ${tier.rays ? `if(dist<11.){ // Relief: follow the view ray into the scanned height of the sand.
+        vec3 V=normalize(cameraPosition-gP); vec2 par=V.xz/max(V.y,.3)*.05*(1.-smoothstep(6.,11.,dist)); float l0=log2(max(length(gX),length(gY))/2.55*2048.), gr=smoothstep(.3,.7,max(m.r,(vn(q*.075)*.65+vn(q*.27+9.)*.35)*.9)), h=1., s=0., ps=0., ph=1.; l0=max(0.,l0);
+        for(int i=0;i<14;i++){ ps=s; ph=h; h=1.-float(i)/14.; vec2 r=q-par*(1.-h); s=mix(textureLod(gD1,r/2.6,l0).a,textureLod(gD0,r/2.5,l0).a,gr); if(s>=h) break; }
+        float a1=s-h, a0=ph-ps; h=mix(ph,h,clamp(a0/max(a0+a1,1e-4),0.,1.)); q-=par*(1.-h); }` : ''}
+      float mixer=vn(q*.31)*.6+vn(q*.83)*.4, patchy=vn(q*.075)*.65+vn(q*.27+9.)*.35;
+      vec4 c0,c1,c2,n0,n1,n2;
       layer(gD0,gN0,q,2.5,mixer,c0,n0); layer(gD1,gN1,q,2.6,1.-mixer,c1,n1);
-      vec3 an=abs(gNw); vec2 rq=an.y>.62?q:(an.x>an.z?gP.zy:gP.xy); layer(gD2,gN2,rq,mix(3.2,9.,smoothstep(40.,120.,dist)),mixer,c2,n2);
+      vec3 an=abs(gNw); vec2 rq=an.y>.62?q:(an.x>an.z?gP.zy:gP.xy); gX=dFdx(rq); gY=dFdy(rq); layer(gD2,gN2,rq,mix(3.2,9.,smoothstep(40.,120.,dist)),mixer,c2,n2);
+      // Steep faces show layered, jointed rock, projected from the side.
+      float fs=smoothstep(50.,150.,dist); gSteep=smoothstep(mix(.84,.93,fs),mix(.66,.78,fs),gNw.y); gCn=gNw; 
+      if(gSteep>.01){ vec3 sn=normalize(gNw); vec2 pw=pow(abs(sn.xz),vec2(5.)); pw/=pw.x+pw.y; float sc=mix(6.5,30.,fs), bend=(vn(q*.12)-.5)*2.2; vec2 ux=vec2(gP.z,-gP.y-bend)/sc, uz=vec2(gP.x,-gP.y-bend)/sc; 
+        vec4 cs=texture(gD3,ux)*pw.x+texture(gD3,uz)*pw.y, big=texture(gD3,ux*.23+.4)*pw.x+texture(gD3,uz*.23+.4)*pw.y, nx=texture(gN3,ux), nz=texture(gN3,uz); cs.rgb*=cs.rgb*(cs.rgb*.305+.695); cs.rgb*=mix(.75,1.3,big.g);
+        vec3 up=normalize(vec3(0.,1.,0.)-sn*sn.y); gCn=sn+(normalize(vec3(0.,0.,1.)-sn*sn.z)*(nx.x*2.-1.)+up*(nx.y*2.-1.))*pw.x*1.3+(normalize(vec3(1.,0.,0.)-sn*sn.x)*(nz.x*2.-1.)+up*(nz.y*2.-1.))*pw.y*1.3;
+        c2=mix(c2,vec4(mix(vec3(dot(cs.rgb,vec3(.4,.45,.15))),cs.rgb,.62)*.9,cs.a),gSteep); n2.z=mix(n2.z,mix(nx.z,nz.z,pw.y),gSteep); m.g=max(m.g,gSteep*.9); }
       float wr=smoothstep(.36,.6,m.g+(c2.a-.5)*.35+(patchy-.5)*.25), wp=smoothstep(.3,.7,max(m.r,patchy*.9)+(c0.a-c1.a)*.4);
       vec4 col=mix(c1,c0,wp); gNR=mix(n1,n0,wp); col.rgb*=mix(1.,.86,m.b)*mix(.92,1.1,patchy);
       col.rgb=mix(col.rgb, col.rgb*vec3(1.1,1.02,.92), m.r); gNR.xy*=mix(1.,.62,m.r);
-      col=mix(col,vec4(mix(vec3(dot(c2.rgb,vec3(.33))),c2.rgb,.5)*vec3(1.66,1.5,1.34),c2.a),wr); gNR=mix(gNR,n2,wr); gCav=mix(.6,1.,smoothstep(.05,.55,col.a));
+      col=mix(col,vec4(mix(vec3(dot(c2.rgb,vec3(.33))),c2.rgb,.72)*vec3(1.6,1.36,1.16),c2.a),wr); gNR=mix(gNR,n2,wr); gSteep*=wr; gCav=mix(.6,1.,smoothstep(.05,.55,col.a));
       vec4 fl=texture(bloomMap, q/${span}.+.5); fl.rgb*=fl.rgb; float inside=step(max(abs(q.x),abs(q.y)),${span / 2}.);
       float speck=.65+.7*vn(q*2.6); float far=smoothstep(14.,80.,dist);
-      col.rgb=mix(col.rgb, fl.rgb*speck, fl.a*inside*mix(.12,.8,far)*smoothstep(.72,.86,gNw.y));
+      col.rgb=mix(col.rgb, fl.rgb*speck, fl.a*inside*mix(.2,.8,far)*smoothstep(.72,.86,gNw.y));
+      gField=fl.a*inside*smoothstep(20.,36.,dist);
       // Shrubs on the slopes beyond the planted valley.
-      float scrub=smoothstep(.36,.62,vn(q*.42)*.5+vn(q*1.3)*.3+vn(q*.09)*.2)*(1.-wr*.75)*smoothstep(80.,170.,length(q)); col.rgb=mix(col.rgb,vec3(.082,.08,.036),min(.92,scrub*1.1)); col.rgb=mix(col.rgb,vec3(dot(col.rgb,vec3(.4,.45,.15)))*vec3(1.12,1.,.8),.45*smoothstep(110.,200.,length(q)));
+      float scrub=smoothstep(.36,.62,vn(q*.42)*.5+vn(q*1.3)*.3+vn(q*.09)*.2)*(1.-wr*.75)*smoothstep(80.,170.,length(q)); col.rgb=mix(col.rgb,vec3(.082,.08,.036),min(.92,scrub*1.1)); col.rgb=mix(col.rgb,vec3(dot(col.rgb,vec3(.4,.45,.15)))*vec3(1.3,.98,.7),.5*smoothstep(110.,200.,length(q)));
       diffuseColor.rgb=col.rgb;`,
-    roughness: 'float roughnessFactor=clamp(gNR.z*1.05,.35,1.);',
+    roughness: 'float roughnessFactor=clamp(gNR.z*1.05,.6,1.);',
     normal: `vec3 wn=normalize(gNw); float ns=1.1*(1.-.55*smoothstep(20.,90.,length(gP-cameraPosition)));
-      vec3 tx=normalize(vec3(1.,0.,0.)-wn*wn.x), tz=cross(tx,wn); normal=normalize((viewMatrix*vec4(wn+(tx*gNR.x-tz*gNR.y)*ns,0.)).xyz);`,
+      vec3 tx=normalize(vec3(1.,0.,0.)-wn*wn.x), tz=cross(tx,wn); vec3 fn=normalize(wn+(tx*gNR.x-tz*gNR.y)*ns); fn=mix(fn,normalize(gCn),gSteep); normal=normalize((viewMatrix*vec4(fn,0.)).xyz);`,
+    sun: 'sunSeen*=smoothstep(-.02,.13,dot(normalize(gNw),sunDir))*(1.-.42*gField);',
     cavity: 'gCav',
   });
   const n = new T.Vector3();

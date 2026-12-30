@@ -47,7 +47,7 @@ export function scatter(meta, faces, variants, density = 1) {
     const id = [3, 4, 4, 5, 6][R() * 5 | 0], s = (1.3 + R() * 1.2) * (id > 4 ? 1.9 : 1); normal(px, pz, n, 2); if (n.y < .8) continue; put('namaqualand_boulder_0' + id, px, pz, s, { sink: .42 * s, tilt: .9, wide: 2 }); blocked.push([px, pz, 1.1 * s]);
   } });
   // Lone boulders beside the track and across the plain.
-  for (const [x, z, id, s, yaw] of [[-4.6, 9, 4, .62, 1], [5.4, -9, 3, .72, 2.2], [-9, -21, 2, .9, .3], [15.5, 3, 4, .95, 4], [13, 6.2, 6, .9, 1], [-13, 27, 3, 1, 5], [4.5, 25.5, 5, 1.1, 2], [-3, -48, 4, 1.05, 3], [16, -58, 2, 1.2, 1.4]]) { put('namaqualand_boulder_0' + id, x, z, s, { sink: .22 * s, yaw, tilt: .7, wide: 1.5 }); blocked.push([x, z, 1.05 * s]); }
+  for (const [x, z, id, s, yaw] of [[-4.6, 9, 4, .62, 1], [5.4, -9, 3, .72, 2.2], [-13.6, -21, 2, .9, .3], [15.5, 3, 4, .95, 4], [13, 6.2, 6, .9, 1], [-13, 27, 3, 1, 5], [1.4, 25.5, 5, 1.1, 2], [-3, -48, 4, 1.05, 3], [16, -58, 2, 1.2, 1.4]]) { put('namaqualand_boulder_0' + id, x, z, s, { sink: .22 * s, yaw, tilt: .7, wide: 1.5 }); blocked.push([x, z, 1.05 * s]); }
   for (let i = 0; i < 520; i++) {
     const a = R() * 6.2832, d = 30 + 260 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.abs(x - track(z)) < 4 || !free(x, z, 1) || fbm(x * .04, z * .04, 71) < .5) continue;
     const id = 2 + (R() * 5 | 0), s = (.5 + R() * R() * 1.8) * (1 + 1.6 * smooth(90, 200, d)); put('namaqualand_boulder_0' + id, x, z, s, { sink: .28 * s, tilt: .7, wide: 1.6 }); blocked.push([x, z, 1.05 * s]);
@@ -74,7 +74,7 @@ export function scatter(meta, faces, variants, density = 1) {
     put(k, x, z, s, { tilt: .15, sink: .02 }); blocked.push([x, z, k.startsWith('searsia') ? .7 * s : .35 * s]);
   }
   for (let i = 0; i < 6500 * density; i++) {
-    const a = R() * 6.2832, d = 95 + 200 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.max(Math.abs(x), Math.abs(z)) > 300 || fbm(x * .03, z * .03, 84) < .4 + R() * .18) continue;
+    const a = R() * 6.2832, d = 95 + 200 * Math.sqrt(R()), x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.max(Math.abs(x), Math.abs(z)) > 300 || Math.abs(x - track(z)) < 4 || fbm(x * .03, z * .03, 84) < .4 + R() * .18) continue;
     const t = R(), k = t < .34 ? 'didelta_spinosa' : t < .68 ? 'othonna_cerarioides' : t < .84 ? 'searsia_burchellii' : 'searsia_lucida'; put(k, x, z, (k[0] === 's' ? .7 : 1.05) * (1 + R() * .9), { tilt: .15, sink: .05 });
   }
   // Grid lookups keep the flower tests fast.
@@ -105,6 +105,6 @@ export function scatter(meta, faces, variants, density = 1) {
     if (b.path > .85 && R() < .85) continue; const big = R() < .22 + b.rock * .2; if (big && b.path > .5) continue;
     put(big ? 'namaqualand_rocks_01' : 'namaqualand_stones_01', x, z, big ? .4 + R() * R() * 1.4 : .35 + R() * .9, { tilt: 1, sink: big ? .02 : .006 });
   }
-  for (let i = 0; i < 260; i++) { const [x, z, w] = meta.koppies[i % 5], a = R() * 6.28, d = w * (.6 + .7 * R()), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (Math.abs(px - track(pz)) > 2.6) put('namaqualand_boulders_01', px, pz, .6 + R() * .9, { tilt: 1, sink: .05 }); }
+  for (let i = 0; i < 260; i++) { const [x, z, w] = meta.koppies[i % 5], a = R() * 6.28, d = w * (.6 + .7 * R()), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (Math.abs(px - track(pz)) > 4.6) put('namaqualand_boulders_01', px, pz, .6 + R() * .9, { tilt: 1, sink: .05 }); }
   return list;
 }

@@ -95,7 +95,7 @@ export function buildGround(materials, loadTexture, tier) {
     uniforms: { ...tex, bloomMap: { value: map }, maskMap: { value: masks } },
     vertexHead: 'varying vec3 gP; varying vec3 gNw;', vertexBegin: '#include <begin_vertex>\n gP = position; gNw = normal;',
     fragmentHead: `varying vec3 gP; varying vec3 gNw;
-      uniform sampler2D gD0, gD1, gD2, gD3, gN0, gN1, gN2, gN3, bloomMap, maskMap; vec4 gNR; float gCav, gSteep, gField; vec3 gCn; vec2 gX, gY;
+      uniform sampler2D gD0, gD1, gD2, gD3, gN0, gN1, gN2, gN3, bloomMap, maskMap; vec4 gNR; float gCav, gSteep, gField; vec2 gPrint; ${tier.rays ? 'uniform sampler2D prints; uniform vec3 printAt;' : ''} vec3 gCn; vec2 gX, gY;
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); 
         vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
       // Two rotated scales hide the tile period.
@@ -123,6 +123,7 @@ export function buildGround(materials, loadTexture, tier) {
       vec4 col=mix(c1,c0,wp); gNR=mix(n1,n0,wp); col.rgb*=mix(1.,.86,m.b)*mix(.92,1.1,patchy);
       col.rgb=mix(col.rgb, col.rgb*vec3(1.1,1.02,.92), m.r); gNR.xy*=mix(1.,.62,m.r);
       col=mix(col,vec4(mix(vec3(dot(c2.rgb,vec3(.33))),c2.rgb,.72)*vec3(1.6,1.36,1.16),c2.a),wr); gNR=mix(gNR,n2,wr); gSteep*=wr; gCav=mix(.6,1.,smoothstep(.05,.55,col.a));
+      gPrint=vec2(0.); ${tier.rays ? `if(printAt.z>.5&&dist<13.){ vec2 u=vec2((q.x-printAt.x)/22.+.5,(q.y-printAt.y)/22.+.5); if(all(greaterThan(u,vec2(.01)))&&all(lessThan(u,vec2(.99)))){ float e=1./2048.; vec4 pr=texture(prints,u); float k=(1.-wr)*(1.-smoothstep(9.,13.,dist)); gPrint=vec2(texture(prints,u+vec2(e,0.)).r-texture(prints,u-vec2(e,0.)).r,texture(prints,u+vec2(0.,e)).r-texture(prints,u-vec2(0.,e)).r)*k; col.rgb*=1.-pr.g*k*.3*(1.2-pr.r); gCav*=1.-pr.g*k*.35; gNR.xy*=1.-.7*pr.g*k; } }` : ''}
       vec4 fl=texture(bloomMap, q/${span}.+.5); fl.rgb*=fl.rgb; float inside=step(max(abs(q.x),abs(q.y)),${span / 2}.);
       float speck=.65+.7*vn(q*2.6); float far=smoothstep(14.,80.,dist);
       col.rgb=mix(col.rgb, fl.rgb*speck, fl.a*inside*mix(.2,.8,far)*smoothstep(.72,.86,gNw.y));
@@ -132,7 +133,7 @@ export function buildGround(materials, loadTexture, tier) {
       diffuseColor.rgb=col.rgb;`,
     roughness: 'float roughnessFactor=clamp(gNR.z*1.05,.6,1.);',
     normal: `vec3 wn=normalize(gNw); float ns=1.1*(1.-.55*smoothstep(20.,90.,length(gP-cameraPosition)));
-      vec3 tx=normalize(vec3(1.,0.,0.)-wn*wn.x), tz=cross(tx,wn); vec3 fn=normalize(wn+(tx*gNR.x-tz*gNR.y)*ns); fn=mix(fn,normalize(gCn),gSteep); normal=normalize((viewMatrix*vec4(fn,0.)).xyz);`,
+      vec3 tx=normalize(vec3(1.,0.,0.)-wn*wn.x), tz=cross(tx,wn); vec3 fn=normalize(wn+(tx*gNR.x-tz*gNR.y)*ns-vec3(gPrint.x,0.,gPrint.y)*2.6); fn=mix(fn,normalize(gCn),gSteep); normal=normalize((viewMatrix*vec4(fn,0.)).xyz);`,
     sun: 'sunSeen*=smoothstep(-.02,.13,dot(normalize(gNw),sunDir))*(1.-.42*gField);',
     cavity: 'gCav',
   });

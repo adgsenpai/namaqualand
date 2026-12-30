@@ -36,5 +36,5 @@ export function loader(renderer, tier, progress) {
     if (!/boulder|cliff|rocks|stones/.test(name)) for (const v of out) { const low = Math.min(...v[0].map(g => g.boundingBox.min.y)); if (low > .004) for (const l of v) for (const g of l) { g.translate(0, -low - .01, 0); g.computeBoundingBox(); } }
     return out;
   }));
-  return { texture, model, track, ready: () => Promise.all(jobs) };
+  return { fur: !tier.small, texture, model, track, ready: () => Promise.all(jobs) };
 }

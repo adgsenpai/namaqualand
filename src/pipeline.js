@@ -25,18 +25,20 @@ export class Pipeline {
         else { vec4 q=inv*vec4(vec3(vUv,z)*2.-1.,1.); vec3 p=q.xyz/q.w; float t=distance(p,eye); float b=.05, y0=exp(-max(eye.y+3.,0.)*b); float dy=d.y*t*b; float o=.0015*haze*y0*t*(abs(dy)>1e-4?(1.-exp(-dy))/dy:1.);
           c=mix(fog,texture2D(tColor,vUv).rgb,exp(-o)); }
         gl_FragColor=vec4(max(c,vec3(0.)),z>=1.?1.:0.); }`);
-    this.taa = pass({ now: V(), hist: V(), tDepth: V(), inv: V(new T.Matrix4()), pvp: V(new T.Matrix4()), size: V(new T.Vector2()), first: V(1), jitter: V(new T.Vector2()), eye: V(new T.Vector3()) }, `
-      uniform sampler2D now, hist, tDepth; uniform mat4 inv, pvp; uniform vec2 size, jitter; uniform float first; 
+    this.taa = pass({ now: V(), hist: V(), tDepth: V(), inv: V(new T.Matrix4()), pvp: V(new T.Matrix4()), size: V(new T.Vector2()), first: V(1), isize: V(new T.Vector2()), jitter: V(new T.Vector2()), eye: V(new T.Vector3()) }, `
+      uniform sampler2D now, hist, tDepth; uniform mat4 inv, pvp; uniform vec2 size, isize, jitter; uniform float first; 
       vec3 T1(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); } vec3 T2(vec3 c){ return c/max(1e-3,1.-max(c.r,max(c.g,c.b))); }
       vec3 Y(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); } vec3 X(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
       vec3 cubic(vec2 uv){ vec2 p=uv*size, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w12=w1+w2, a=(c-1.)/size, b=(c+w2/w12)/size, d=(c+2.)/size;
         vec4 s=vec4(texture2D(hist,vec2(b.x,a.y)).rgb,1.)*w12.x*w0.y+vec4(texture2D(hist,vec2(a.x,b.y)).rgb,1.)*w0.x*w12.y+vec4(texture2D(hist,b).rgb,1.)*w12.x*w12.y+vec4(texture2D(hist,vec2(d.x,b.y)).rgb,1.)*w3.x*w12.y+vec4(texture2D(hist,vec2(b.x,d.y)).rgb,1.)*w12.x*w3.y; return max(s.rgb/s.a,vec3(0.)); }
-      void main(){ vec2 e=1./size; vec3 m=vec3(0.), v=vec3(0.), c=vec3(0.), sum=vec3(0.); float z=1., sw=0.; vec2 zo=vec2(0.); vec3 lo=vec3(1e9), hi=vec3(-1e9);
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y); vec3 s=Y(T1(texture2D(now,vUv+o*e).rgb)); float w=exp(-2.2*dot(o-jitter,o-jitter)); sum+=s*w; sw+=w; m+=s; v+=s*s; lo=min(lo,s); hi=max(hi,s); float q=texture2D(tDepth,vUv+o*e).x; if(q<z){ z=q; zo=o*e; } }
-        c=sum/sw; m/=9.; v=sqrt(max(vec3(0.),v/9.-m*m)); vec4 p=inv*vec4(vec3(vUv+zo,z)*2.-1.,1.); vec4 q=pvp*vec4(p.xyz/p.w,1.); vec2 uv=q.xy/q.w*.5+.5-zo;
+      // Frames are rendered small with a moving sub-pixel offset. Each sample is placed where it was really
+      // taken on the finer history grid, so detail builds up beyond the rendered resolution.
+      void main(){ vec2 e=1./isize, ip=vUv*isize, ib=floor(ip)+.5; float up=size.x/isize.x, best=0.; vec3 m=vec3(0.), v=vec3(0.), c=vec3(0.), sum=vec3(0.); float z=1., sw=0.; vec2 zo=vec2(0.); vec3 lo=vec3(1e9), hi=vec3(-1e9);
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y), at=(ib+o)*e, dl0=ib+o-jitter-ip; vec3 s=Y(T1(texture2D(now,at).rgb)); float w=exp(-2.2*up*up*dot(dl0,dl0)); best=max(best,w); sum+=s*w; sw+=w; m+=s; v+=s*s; lo=min(lo,s); hi=max(hi,s); float q=texture2D(tDepth,at).x; if(q<z){ z=q; zo=at-vUv; } }
+        c=sum/max(sw,1e-5); if(sw<1e-4) c=m/9.; m/=9.; v=sqrt(max(vec3(0.),v/9.-m*m)); vec4 p=inv*vec4(vec3(vUv+zo,z)*2.-1.,1.); vec4 q=pvp*vec4(p.xyz/p.w,1.); vec2 uv=q.xy/q.w*.5+.5-zo;
         if(first>.5||q.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){ gl_FragColor=vec4(T2(X(c)),1.); return; }
         vec3 h=Y(T1(cubic(uv))); vec3 a=max(lo,m-1.35*v), b=min(hi,m+1.35*v); vec3 ctr=(a+b)*.5, ext=(b-a)*.5+1e-4, dl=h-ctr; vec3 r=abs(dl/ext); float k=max(r.x,max(r.y,r.z)); if(k>1.) h=ctr+dl/k;
-        float move=length((uv-vUv)*size); gl_FragColor=vec4(T2(clamp(X(mix(h,c,mix(.075,.16,clamp(move*.25,0.,1.)))),vec3(0.),vec3(.998))),1.); }`);
+        float move=length((uv-vUv)*size); gl_FragColor=vec4(T2(clamp(X(mix(h,c,mix(.075,.16,clamp(move*.25,0.,1.))*mix(1.,.12+1.1*best,step(1.01,up)))),vec3(0.),vec3(.998))),1.); }`);
     this.lens = pass({ map: V(), tDepth: V(), inv: V(new T.Matrix4()), eye: V(new T.Vector3()), focus: V(4), aperture: V(0), size: V(new T.Vector2()) }, `
       uniform sampler2D map, tDepth; uniform mat4 inv; uniform vec3 eye; uniform float focus, aperture; uniform vec2 size; float D(vec2 uv){ vec4 p=inv*vec4(vec3(uv,texture2D(tDepth,uv).x)*2.-1.,1.); return min(400.,distance(p.xyz/p.w,eye)); }
       float C(float d){ return clamp(aperture*abs(d-focus)/d*size.y*.02,0.,size.y*.014); }
@@ -57,10 +59,10 @@ export class Pipeline {
         vec2 q=(vUv-.5)*vec2(aspect,1.)*.72; c*=mix(1.,.62,smoothstep(.25,1.15,length(q))); float adapt=clamp(pow(.2/exp(texture2D(eyeL,vec2(.5)).r),.42),.72,2.3); c=agx(c*exposure*tint*adapt); gl_FragColor=vec4(c*fade,1.); }`);
   }
   resize(width, height, scale) {
-    const w = Math.max(2, Math.round(width * scale / 2) * 2), h = Math.max(2, Math.round(height * scale / 2) * 2); if (w === this.w && h === this.h) return; this.w = w; this.h = h;
+    const w = Math.max(2, Math.round(width * scale / 2) * 2), h = Math.max(2, Math.round(height * scale / 2) * 2); const k = Math.max(1, Math.min(.8 * width / w, 1.5)), W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2; if (w === this.w && h === this.h && W === this.W) return; this.w = w; this.h = h; this.W = W; this.H = H;
     this.all?.forEach(t => { t.depthTexture?.dispose(); t.dispose(); }); const f = (w, h, o = {}) => new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, depthBuffer: false, ...o });
-    const depth = new T.DepthTexture(w, h, T.UnsignedIntType); this.main = f(w, h, { depthBuffer: true, depthTexture: depth }); this.airT = f(w, h); this.hist = [f(w, h), f(w, h)]; this.lensT = f(w, h); this.out = f(w, h, { type: T.UnsignedByteType, colorSpace: T.NoColorSpace });
-    this.mips = []; for (let i = 1; i < 7; i++) this.mips.push(f(w >> i, h >> i)); this.ups = this.mips.slice(0, -1).map((m) => f(m.width, m.height)); this.ray = f(w >> 2, h >> 2, { type: T.UnsignedByteType });
+    const depth = new T.DepthTexture(w, h, T.UnsignedIntType); this.main = f(w, h, { depthBuffer: true, depthTexture: depth }); this.airT = f(w, h); this.hist = [f(W, H), f(W, H)]; this.lensT = f(W, H); this.out = f(W, H, { type: T.UnsignedByteType, colorSpace: T.NoColorSpace });
+    this.mips = []; for (let i = 1; i < 7; i++) this.mips.push(f(W >> i, H >> i)); this.ups = this.mips.slice(0, -1).map((m) => f(m.width, m.height)); this.ray = f(w >> 2, h >> 2, { type: T.UnsignedByteType });
     this.all = [this.main, this.airT, ...this.hist, this.lensT, this.out, ...this.mips, ...this.ups, this.ray]; this.rt?.resize(Math.ceil(w / 2), Math.ceil(h / 2)); this.first = true;
   }
   // GPU time of the whole frame, read back a few frames later without stalling.
@@ -74,18 +76,18 @@ export class Pipeline {
   cut() { this.first = true; this.snap = true; this.rt?.reset(); }
   render() { this.timer(true); this.frame(); this.timer(false); }
   frame() {
-    const { renderer: r, camera: c, w, h } = this, i = ++this.count, jx = halton(i % 16 + 1, 2) - .5, jy = halton(i % 16 + 1, 3) - .5; U.frame.value = i % 1024;
+    const { renderer: r, camera: c, w, h } = this, i = ++this.count, jx = halton(i % 32 + 1, 2) - .5, jy = halton(i % 32 + 1, 3) - .5; U.frame.value = i % 1024;
     c.updateMatrixWorld(); this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); const p = c.projectionMatrix, keep = p.clone();
     p.elements[8] += jx * 2 / w; p.elements[9] += jy * 2 / h; c.projectionMatrixInverse.copy(p).invert(); const jvp = new T.Matrix4().multiplyMatrices(p, c.matrixWorldInverse), inv = jvp.clone().invert();
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, c); p.copy(keep); c.projectionMatrixInverse.copy(p).invert(); this.info = { ...r.info.render };
     this.rt?.update(this.main, c, jvp);
     const a = this.air.uniforms; a.tColor.value = this.main.texture; a.tDepth.value = this.main.depthTexture; a.airOn.value = U.rtOn.value && !this.rt.screen ? 1 : 0; a.airMap.value = U.rtInfo.value; a.inv.value.copy(inv); a.eye.value.copy(c.position); this.draw(this.air, this.airT);
-    const t = this.taa.uniforms, [prev, next] = this.hist; t.now.value = this.airT.texture; t.hist.value = prev.texture; t.tDepth.value = this.main.depthTexture; t.inv.value.copy(this.vp).invert(); t.pvp.value.copy(this.prevVP); t.size.value.set(w, h); t.first.value = this.first ? 1 : 0; t.jitter.value.set(-jx, -jy); this.draw(this.taa, next); this.hist = [next, prev]; this.prevVP.copy(this.vp); this.first = false;
-    let image = next.texture; if (this.aperture > 0) { const l = this.lens.uniforms; l.map.value = image; l.tDepth.value = this.main.depthTexture; l.inv.value.copy(inv); l.eye.value.copy(c.position); l.focus.value = this.focus; l.aperture.value = this.aperture; l.size.value.set(w, h); this.draw(this.lens, this.lensT); image = this.lensT.texture; }
+    const t = this.taa.uniforms, [prev, next] = this.hist; t.now.value = this.airT.texture; t.hist.value = prev.texture; t.tDepth.value = this.main.depthTexture; t.inv.value.copy(this.vp).invert(); t.pvp.value.copy(this.prevVP); t.size.value.set(this.W, this.H); t.isize.value.set(w, h); t.first.value = this.first ? 1 : 0; t.jitter.value.set(-jx, -jy); this.draw(this.taa, next); this.hist = [next, prev]; this.prevVP.copy(this.vp); this.first = false;
+    let image = next.texture; if (this.aperture > 0) { const l = this.lens.uniforms; l.map.value = image; l.tDepth.value = this.main.depthTexture; l.inv.value.copy(inv); l.eye.value.copy(c.position); l.focus.value = this.focus; l.aperture.value = this.aperture; l.size.value.set(this.W, this.H); this.draw(this.lens, this.lensT); image = this.lensT.texture; }
     this.develop(image);
   }
   // Glow, light shafts, exposure and tone curve, then the upscaler. Also used by the path tracer.
-  develop(image, w = this.w, h = this.h) {
+  develop(image, w = this.W, h = this.H) {
     const c = this.camera; let src = image, sw = w, sh = h;
     this.mips.forEach((m, i) => { const d = this.down.uniforms; d.map.value = src; d.e.value.set(1 / sw, 1 / sh); d.first.value = i ? 0 : 1; this.draw(this.down, m); src = m.texture; sw = m.width; sh = m.height; });
     let low = this.mips.at(-1); for (let i = this.ups.length - 1; i >= 0; i--) { const u = this.up.uniforms; u.map.value = this.mips[i].texture; u.low.value = low.texture; u.e.value.set(1 / low.width, 1 / low.height); this.draw(this.up, this.ups[i]); low = this.ups[i]; }

@@ -5,7 +5,7 @@ import * as T from 'three';
 export const U = {
   time: { value: 0 }, frame: { value: 0 }, sunDir: { value: new T.Vector3(0, 1, 0) }, wind: { value: new T.Vector3(.8, 0, .35) }, gust: { value: .5 },
   rtMap: { value: null }, rtInfo: { value: null }, rtOn: { value: 0 }, rtVP: { value: new T.Matrix4() }, rtEye: { value: new T.Vector3() }, rtSize: { value: new T.Vector2(1, 1) },
-  eye: { value: new T.Vector3() }, shadowEye: { value: new T.Vector3() }, trample: { value: new T.Vector3() }, cloud: { value: 0 },
+  eye: { value: new T.Vector3() }, shadowEye: { value: new T.Vector3() }, trample: { value: new T.Vector3() }, cloud: { value: 0 }, prints: { value: null }, printAt: { value: new T.Vector3() },
 };
 export const rtRead = /* glsl */`
   uniform float cloud, time; float cn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }

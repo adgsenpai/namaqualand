@@ -111,20 +111,32 @@ function animal(scene, source, x, z, yaw, size, phase, hornSize) {
   verts.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
   verts.setAttribute('coat', new T.Float32BufferAttribute(hair, 1));
   const mat = new T.MeshStandardMaterial({ map: source.material.map, normalMap: source.material.normalMap, normalScale: source.material.normalScale, roughness: .95 });
-  mat.color.setRGB(0.92, 0.93 + phase * 0.006, 0.95 + phase * 0.008);
+  const COAT = `float mx=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)), tan1=smoothstep(.22,.5,(mx-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)))/max(mx,.01)); diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.,.985,.94),diffuseColor.rgb*vec3(.93,.84,.7),tan1); diffuseColor.rgb*=.9+.2*sin(fibre.x*31.+fibre.z*17.+${phase.toFixed(2)})*sin(fibre.y*23.-fibre.z*29.);`;
   patch(mat, { vertexHead: 'attribute float coat; varying vec4 fibre;', vertexBegin: '#include <begin_vertex>\n fibre=vec4(position,coat);', fragmentHead: 'varying vec4 fibre;',
     map: `#include <map_fragment>
       vec3 f=fibre.xyz*vec3(236.,380.,89.); f.y+=sin(f.z*.125)*2.; vec3 q=fract(f); q+=dot(q,q.zxy+43.16); float hair=fract((q.x+q.y)*q.z)-.5;
-      diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.4,.45,.15))),diffuseColor.rgb,.72); diffuseColor.rgb*=.87+fibre.w*.39*hair*(1.-smoothstep(.7,3.,length(fwidth(f)))); if(fibre.y>.49&&fibre.w<.25) diffuseColor.rgb*=.46+.16*sin(370.*fibre.y-140.*fibre.z);` });
+      ${COAT} diffuseColor.rgb*=.87+fibre.w*.39*hair*(1.-smoothstep(.7,3.,length(fwidth(f)))); if(fibre.y>.49&&fibre.w<.25) diffuseColor.rgb*=.46+.16*sin(370.*fibre.y-140.*fibre.z);` });
   for (const eye of eyes) patch(eye.material);
   const mesh = new T.SkinnedMesh(verts, mat);
   mesh.add(root); mesh.bind(new T.Skeleton(bones)); mesh.position.set(x, ground + size * 0.944, z); mesh.rotation.y = yaw; mesh.scale.setScalar(size); mesh.frustumCulled = false; mesh.receiveShadow = mesh.castShadow = true; scene.add(mesh);
+  // Hair: fourteen thin layers around the body, each showing only the hairs that are long enough to reach it.
+  const LAYERS = 14, fg = new T.InstancedBufferGeometry(); fg.index = verts.index; Object.assign(fg.attributes, verts.attributes); fg.instanceCount = LAYERS; fg.boundingSphere = new T.Sphere(new T.Vector3(), 1e6);
+  const fm = new T.MeshStandardMaterial({ map: source.material.map, roughness: 1 });
+  patch(fm, { vertexHead: 'attribute float coat; varying vec4 fibre; varying float layer;', vertexBegin: `layer=float(gl_InstanceID+1)/${LAYERS}.; fibre=vec4(position,coat); float hl=.0155*mix(.38,1.,smoothstep(-.62,-.2,position.y))*mix(1.,.45,smoothstep(.3,.5,position.y)); vec3 transformed=position+(objectNormal*layer+vec3(0.,-.55,-1.1)*layer*layer*.75)*hl*coat;`,
+    fragmentHead: 'varying vec4 fibre; varying float layer; vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }',
+    map: `#include <map_fragment>
+      vec3 g3=fibre.xyz*vec3(430.,430.,250.), c3=floor(g3), r3=h33(c3+200.); vec3 o3=fract(g3)-.5-(r3-.5)*.45; float reach=.35+.65*r3.x; if(fibre.w<.35||layer>reach||length(o3)>.62*(1.-.55*layer/reach)) discard;
+      ${COAT} diffuseColor.rgb*=mix(.5,1.22,layer)*(.82+.36*r3.y);` });
+  const fur = new T.SkinnedMesh(fg, fm); fur.bind(mesh.skeleton, mesh.bindMatrix); fur.position.copy(mesh.position); fur.rotation.copy(mesh.rotation); fur.scale.copy(mesh.scale); fur.frustumCulled = false; fur.receiveShadow = true; scene.add(fur); fur.name = 'fur';
+  let wary = 0; const q = new T.Vector3();
   return (time, camera) => {
-    mesh.visible = mesh.position.distanceTo(camera.position) < 160; if (!mesh.visible) return;
+    const far = mesh.position.distanceTo(camera.position); mesh.visible = far < 160; fur.visible = far < 13 && scene.userData.fur; if (!mesh.visible) return;
+    // They stop grazing and watch when someone comes close.
+    wary += ((far < 8 ? 1 : 0) - wary) * .035; q.copy(camera.position).sub(mesh.position); let look = Math.atan2(q.x, q.z) - yaw; look = Math.max(-1.15, Math.min(1.15, Math.atan2(Math.sin(look), Math.cos(look))));
     const t = time + phase;
     const blink = Math.pow(Math.max(0, Math.cos(t * 1.64 + 0.9)), 670);
     for (const eye of eyes) eye.scale.y = 0.017 * (1 - blink * 0.94);
-    const feed = smooth(0.08, 0.83, Math.sin(t * 0.433 - 1.51));
+    const feed = smooth(0.08, 0.83, Math.sin(t * 0.433 - 1.51)) * (1 - wary);
     const chew = Math.sin(t * 5.1);
     shoulder.position.y = -0.038 - feed * 0.086;
     neck.position.y = 0.285 - feed * 0.017;
@@ -133,7 +145,7 @@ function animal(scene, source, x, z, yaw, size, phase, hornSize) {
     shoulder.rotation.x = feed * 1.42 + 0.012 * Math.sin(t * 1.79);
     neck.rotation.x = feed * 0.803 + 0.038 * Math.sin(t * 0.8);
     skull.rotation.x = -feed * 0.93 + 0.032 * chew;
-    skull.rotation.y = (1 - 0.78 * feed) * (0.33 * Math.sin(t * 0.65) + 0.15 * Math.sin(t * 0.25));
+    skull.rotation.y = (1 - 0.78 * feed) * (0.33 * Math.sin(t * 0.65) + 0.15 * Math.sin(t * 0.25)) * (1 - wary) + look * .62 * wary; neck.rotation.y = look * .38 * wary;
     skull.rotation.z = 0.064 * Math.sin(t * 1.7);
     ears.forEach((ear, j) => {
       const flick = Math.pow(Math.max(0, Math.cos(t * 1.4 + j * 2.4)), 16) * Math.sin(t * 12);
@@ -147,7 +159,7 @@ function animal(scene, source, x, z, yaw, size, phase, hornSize) {
 }
 
 export async function life(scene, assets) {
-  const gltf = await assets.track(new GLTFLoader().loadAsync('models/springbok.glb')), source = gltf.scene.children[0], herd = [], R = rng(8);
+  scene.userData.fur = assets.fur; const gltf = await assets.track(new GLTFLoader().loadAsync('models/springbok.glb')), source = gltf.scene.children[0], herd = [], R = rng(8);
   for (const [cx, cz, n] of [[-15, -30, 5], [21, 19, 4], [-24, 40, 3], [8, -74, 5]]) for (let i = 0; i < n; i++) { const a = R() * 6.28, d = 1.5 + i * 1.5, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; herd.push(animal(scene, source, x, z, R() * 6.28, .72 + R() * .14, R() * 10, .5 + R() * .45)); }
   // Butterflies: two hinged wings each, flying in loops over the flowers.
   const N = 70, g = new T.InstancedBufferGeometry(), at = new Float32Array(N * 4); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.5, 0, 0, .5, 1, 0, .75, 0, 0, -.5, 1, 0, .75, .8, 0, -.9, 0, 0, -.5, 0, 0, .5, -1, 0, .75, 0, 0, -.5, -1, 0, .75, -.8, 0, -.9], 3)); g.setAttribute('normal', new T.Float32BufferAttribute(new Array(12).fill([0, 1, 0]).flat(), 3)); const b = {}; let i = 0;

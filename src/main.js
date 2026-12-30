@@ -11,6 +11,7 @@ import { Pipeline } from './pipeline.js';
 import { Player } from './player.js';
 import { Sound } from './audio.js';
 import { life } from './life.js';
+import { Prints } from './prints.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('view');
 $('intro').classList.add('loading');
@@ -69,7 +70,7 @@ async function start() {
       let g; if (name.startsWith('quiver')) { const b = meshes[name][0][0][0].boundingBox; g = new T.CylinderGeometry(.09, .16, (b.max.y) * .8, 7, 1).translate(0, b.max.y * .4, 0); g.deleteAttribute('normal'); } else { g = new T.BufferGeometry(); g.setAttribute('position', meshes[name][p[8]][1][0].attributes.position); g.setIndex(meshes[name][p[8]][1][0].index); }
       g.deleteAttribute('uv'); g = g.clone().applyMatrix4(mat); const k = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < k.length; i++) k[i] = Math.min(.8, c[i % 3] * 1.3); g.setAttribute('color', new T.BufferAttribute(k, 3)); g.setIndex([...g.index.array]); solid.push(g); } }
   const rocks = mergeGeometries(solid); rays = new RayTracer(renderer, tier.rays ? [...traceGround(), rocks] : null);
-  pipeline = new Pipeline(renderer, scene, camera, rays); if (rays) rays.enabled = $('rays').checked; player = new Player(camera, canvas, rocks.clone()); player.onStep = (s) => sound.step(s, camera);
+  pipeline = new Pipeline(renderer, scene, camera, rays); if (rays) rays.enabled = $('rays').checked; player = new Player(camera, canvas, rocks.clone()); const prints = tier.rays && new Prints(renderer); player.onStep = (s) => { sound.step(s, camera); if (prints && !s.rock) prints.step(player.pos, player.yaw, s.side); };
   creatures = await life(scene, assets); await assets.ready(); $('enter').textContent = 'Growing flowers'; await new Promise(r => setTimeout(r, 30)); flora.build(); resize(); await sky(q.get('sky') in SKIES ? q.get('sky') : 'goegap_road');
   const z0 = 14; player.place(track(z0) - 4.2, z0, -.6, -.03); if (q.has('at')) { const [x, z, yaw, pitch, eye] = q.get('at').split(',').map(Number); player.place(x, z, yaw, pitch || 0); if (eye) { player.eye = eye; player.low = eye < 1; player.apply(0); } }
   pipeline.vision.mode(q.get('vision') || 'Balanced'); $('vision').value = pipeline.vision.name; if (q.has('split')) { $('split').checked = true; pipeline.compare = .5; }
